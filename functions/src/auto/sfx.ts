@@ -5,7 +5,10 @@
 
 const SR = 48_000;
 
-export type SfxKind = "rimshot" | "whistle" | "doorbell" | "ring" | "ding" | "thud" | "whoosh" | "tick" | "pop";
+export type SfxKind =
+  | "rimshot" | "whistle" | "doorbell" | "ring" | "ding" | "thud" | "whoosh" | "tick" | "pop"
+  // The horror set (Ulagam Ippo 12 on): a door creak, a heartbeat, a scare sting, a jackal's howl, an owl, wind, a deep boom.
+  | "creak" | "heartbeat" | "sting" | "howl" | "owl" | "wind" | "boom";
 
 export interface SfxEvent {
   /** Seconds from the start of the Short. */
@@ -102,6 +105,84 @@ export function sfxTrack(seconds: number, events: SfxEvent[]): Buffer {
       case "pop":
         tone(out, at, 0.12, (t) => 400 + t * 4000, (t) => Math.exp(-t * 30), 0.3);
         break;
+      case "creak": {
+        // An old door: stick-slip clicks whose rate wanders, each ringing a woody resonance.
+        const len = 1.3;
+        let next = 0;
+        for (let i = 0; i < len * SR; i++) {
+          const t = i / SR;
+          if (t < next) continue;
+          const rate = 32 + 26 * Math.sin(t * 4.2) + 10 * Math.sin(t * 11 + 1);
+          next = t + 1 / Math.max(14, rate);
+          const vel = Math.sin((Math.PI * t) / len) * (0.7 + 0.3 * rnd());
+          const i0 = Math.round((at + t) * SR);
+          for (let k = 0; k < 0.03 * SR && i0 + k < n; k++) {
+            const u = k / SR;
+            out[i0 + k] += (Math.sin(2 * Math.PI * 760 * u) + 0.6 * Math.sin(2 * Math.PI * 1490 * u)) * Math.exp(-u * 160) * vel * 0.16;
+          }
+        }
+        break;
+      }
+      case "heartbeat":
+        // Lub-dub, twice.
+        for (const beat of [0, 0.85]) {
+          tom(out, at + beat, 75, 42, 0.75, rnd);
+          tom(out, at + beat + 0.26, 62, 38, 0.5, rnd);
+        }
+        break;
+      case "sting": {
+        // A scare: a clash of high tones that bites and rings out, over a low hit and a burst of noise.
+        for (const f of [880, 932, 1245, 1319]) tone(out, at, 1.6, (t) => f * (1 + 0.004 * Math.sin(t * 37)), (t) => Math.min(1, t * 60) * Math.exp(-t * 2.4), 0.05);
+        tom(out, at, 90, 34, 0.9, rnd);
+        cymbal(out, at, 0.5, 0.12, rnd);
+        break;
+      }
+      case "howl": {
+        // A jackal far off: a voice sliding up, wavering, and falling away, with two fading echoes.
+        const howl = (start: number, gain: number) =>
+          tone(
+            out,
+            start,
+            2.2,
+            (t) => (t < 0.7 ? 420 + 380 * (t / 0.7) : 800 - 260 * ((t - 0.7) / 1.5)) * (1 + 0.012 * Math.sin(t * 34)),
+            (t) => Math.min(1, t * 5) * Math.max(0, 1 - t / 2.2) ** 0.7,
+            gain,
+          );
+        howl(at, 0.12);
+        howl(at + 0.32, 0.045);
+        howl(at + 0.7, 0.02);
+        break;
+      }
+      case "owl":
+        // Hoo… hoo-hoo: soft low tones, the last two quick.
+        for (const [d, len] of [[0, 0.5], [0.75, 0.22], [1.05, 0.55]] as const) tone(out, at + d, len, (t) => 380 - 30 * (t / len), (t) => Math.sin((Math.PI * t) / len) ** 1.5, 0.16);
+        break;
+      case "wind": {
+        // Noise through a slowly opening and closing filter, swelling over three seconds.
+        const i0 = Math.round(at * SR);
+        let low = 0;
+        let band = 0;
+        for (let i = 0; i < 3 * SR && i0 + i < n; i++) {
+          const t = i / SR;
+          const k = 0.015 + 0.02 * (0.5 + 0.5 * Math.sin(t * 2.3));
+          low += (rnd() * 2 - 1 - low) * k;
+          band += (low - band) * 0.08;
+          out[i0 + i] += (low - band) * Math.sin((Math.PI * t) / 3) * 2.2;
+        }
+        break;
+      }
+      case "boom": {
+        // A deep hit that rolls on: a falling sub tone and a low rumble.
+        tone(out, at, 2.2, (t) => 34 + 40 * Math.exp(-t * 6), (t) => Math.min(1, t * 80) * Math.exp(-t * 1.8), 0.7);
+        const i0 = Math.round(at * SR);
+        let low = 0;
+        for (let i = 0; i < 1.8 * SR && i0 + i < n; i++) {
+          const t = i / SR;
+          low += (rnd() * 2 - 1 - low) * 0.02;
+          out[i0 + i] += low * Math.exp(-t * 2.2) * 0.9;
+        }
+        break;
+      }
       default:
         // Ba… dum… tss.
         tom(out, at, 260, 170, 0.55, rnd);

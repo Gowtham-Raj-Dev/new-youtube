@@ -3,9 +3,9 @@ import { writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { createCanvas, GlobalFonts, loadImage, type Canvas, type Image, type SKRSContext2D } from "@napi-rs/canvas";
 import { clamp01, easeInOut, easeOut, easeOutBack, INK, talkEnvelope } from "../auto/cartoon";
-import { brightMusic, calmMusic, lofiMusic, nightMusic, pulseMusic, voyageMusic } from "../auto/music";
+import { brightMusic, calmMusic, horrorMusic, lofiMusic, nightMusic, pulseMusic, voyageMusic } from "../auto/music";
 import { loadFonts, run } from "../auto/render";
-import { sfxTrack, type SfxEvent } from "../auto/sfx";
+import { sfxTrack, type SfxEvent, type SfxKind } from "../auto/sfx";
 
 /**
  * Ulagam Ippo: a Tamil explainer, 16:9. One narrator, the channel's host (a
@@ -99,6 +99,8 @@ let NIGHT = false;
 let PAPER = false;
 /** The frost look: the pulse look's drawing in ice. */
 let FROST = false;
+/** The horror look: the pulse look's drawing in the dark, with fog and ghost lights. */
+let HORROR = false;
 const FPS = 30;
 const RATE = 24_000;
 export const HANDLE = "@ulagamippo";
@@ -180,6 +182,8 @@ export interface ExLine {
   chapter?: string;
   /** The night look: the story's clock at this chapter, e.g. { time: "02:00", label: "நடு ராத்திரி" }; "HH:MM" times fast-forward from the last one. */
   clock?: { time: string; label: string };
+  /** Extra sound effects at the start of the line (e.g. the horror look's "howl", "creak", "sting"). */
+  sfx?: SfxKind | SfxKind[];
 }
 
 export interface ExVideo {
@@ -230,9 +234,17 @@ export interface ExVideo {
    * into the next one with a dripping edge, chapters frozen inside a block of ice
    * that drops in and slides away.
    */
-  look?: "story" | "pulse" | "feed" | "night" | "paper" | "frost";
-  /** The music bed: "calm" (default), "pulse" (a light beat), "lofi" (slow, warm keys and a lazy beat), "night" (music box over soft pads, a clock's tick), "bright" (marimba, plucked bass, shaker: light and curious) or "voyage" (a lilting 6/8 sea song: celesta, squeezebox pad, frame drum). */
-  music?: "calm" | "pulse" | "lofi" | "night" | "bright" | "voyage";
+  /**
+   * "horror" (video 12 on, the user's ask 2026-12-03: try horror): near-black with a
+   * ghost-green and an ember red — fog rolling across the picture, little ghost lights
+   * drifting and flickering, film grain and a heavy vignette, the light dipping now and
+   * then like a failing bulb, pictures changing with a flicker in the dark, and chapters
+   * shown by a ghost flame flaring up in the darkness and blowing out. Chapters thud
+   * with a boom, stamps with a scare sting; lines can add their own `sfx`.
+   */
+  look?: "story" | "pulse" | "feed" | "night" | "paper" | "frost" | "horror";
+  /** The music bed: "calm" (default), "pulse" (a light beat), "lofi" (slow, warm keys and a lazy beat), "night" (music box over soft pads, a clock's tick), "bright" (marimba, plucked bass, shaker: light and curious), "voyage" (a lilting 6/8 sea song: celesta, squeezebox pad, frame drum) or "horror" (low drone, wind, an out-of-tune music-box lullaby, string swells, a slow heartbeat). */
+  music?: "calm" | "pulse" | "lofi" | "night" | "bright" | "voyage" | "horror";
   /** A Short of its own (9:16, 1080×1920), not a long video cut into parts. */
   tall?: boolean;
   /** A "Top N" video: chapter cards count down (big 3, 2, 1) instead of "அத்தியாயம் N". */
@@ -328,12 +340,14 @@ export function build(video: ExVideo, voices: Record<number, Buffer>): Built {
   let t = video.tall ? 0.3 : LEAD_IN;
   let chapterNo = 0;
   const CG = video.chapterGap ?? CHAPTER_GAP;
+  const horror = video.look === "horror";
   video.lines.forEach((line, i) => {
     if (line.chapter) {
       t += CG;
       chapterNo++;
       chapters.push({ at: t - CG, name: line.chapter });
-      sfx.push({ at: t - CG + 0.05, kind: video.countdown ? "thud" : "whoosh" });
+      // Horror: the ghost flame flares up with a deep boom.
+      sfx.push({ at: t - CG + 0.05, kind: horror ? "boom" : video.countdown ? "thud" : "whoosh" });
     }
     // Without a recording yet, about 0.075 s a letter.
     const length = voices[line.n] ? voices[line.n].length / (RATE * 2) : line.tamil.length * 0.075;
@@ -358,8 +372,10 @@ export function build(video: ExVideo, voices: Record<number, Buffer>): Built {
     if (l.action === "roar") sfx.push({ at: s + 0.2, kind: "thud" });
     if (l.action === "chisel") [0.3, 0.6, 0.9, 1.2].forEach((d) => sfx.push({ at: s + d, kind: "tick" }));
     if (l.fx === "confetti") sfx.push({ at: s + 0.1, kind: "pop" }, { at: s + 0.25, kind: "pop" });
+    for (const kind of l.sfx === undefined ? [] : Array.isArray(l.sfx) ? l.sfx : [l.sfx]) sfx.push({ at: s + 0.1, kind });
     const o = l.overlay;
     if (!o) continue;
+    if (horror && o.kind === "stamp") sfx.push({ at: s + STAMP_HIT, kind: "sting" });
     if (o.kind === "title") sfx.push({ at: s + 0.15, kind: "whoosh" });
     if (o.kind === "year") sfx.push({ at: s + 0.15 + YEAR_COUNT, kind: "ding" });
     if (o.kind === "card") sfx.push({ at: s + CLICK_AT, kind: "tick" }, { at: s + CLICK_AT + 0.05, kind: "pop" });
@@ -1304,7 +1320,10 @@ function usePalette(look: ExVideo["look"]) {
           : look === "frost"
             ? // Deep cold blue, ice cyan, and Madras-sun orange against it.
               ["#0A1A2A", "#8FE3FF", "#FF8A3D", "10,26,42", "143,227,255", "255,138,61"]
-            : ["#0E1117", "#2EE6C9", "#FF5A5F", "14,17,23", "46,230,201", "255,90,95"];
+            : look === "horror"
+              ? // Near-black with a green tinge, ghost-flame green, ember red.
+                ["#06090A", "#8CFFC1", "#FF4A3D", "6,9,10", "140,255,193", "255,74,61"]
+              : ["#0E1117", "#2EE6C9", "#FF5A5F", "14,17,23", "46,230,201", "255,90,95"];
   P_BG = bg;
   TEAL = acc;
   CORAL = hot;
@@ -1468,6 +1487,98 @@ function meltEdge(x: number, u: number, t: number) {
   return c.y - 100 + (c.h + 200) * u + 12 * Math.sin(x * 0.018 + t * 2.5) + drip * Math.sin(Math.PI * u);
 }
 
+/** The horror look: a ghost light at (x, y), a bright core in a wide green halo. */
+function drawGhostLight(ctx: SKRSContext2D, x: number, y: number, r: number, alpha: number) {
+  if (alpha <= 0) return;
+  const g = ctx.createRadialGradient(x, y, 0, x, y, r * 6);
+  g.addColorStop(0, `rgba(235,255,245,${alpha})`);
+  g.addColorStop(0.12, `rgba(${ACCRGB},${alpha * 0.85})`);
+  g.addColorStop(0.4, `rgba(60,200,170,${alpha * 0.22})`);
+  g.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.fillStyle = g;
+  ctx.fillRect(x - r * 6, y - r * 6, r * 12, r * 12);
+}
+
+/** The horror look's ghost lights, drifting slowly inside the box and flickering; `count` of them. */
+function drawGhostLights(ctx: SKRSContext2D, t: number, box: { x: number; y: number; w: number; h: number }, count: number, alpha: number) {
+  for (let k = 0; k < count; k++) {
+    const sx = 0.05 + 0.08 * Math.sin(t * (0.05 + 0.02 * hash(k + 70)) + k * 2.1);
+    const x = box.x + box.w * (hash(k + 10) * 0.9 + 0.05 + sx * Math.sin(t * 0.13 + k));
+    const y = box.y + box.h * (0.45 + 0.4 * hash(k + 20)) + 26 * Math.sin(t * (0.7 + 0.3 * hash(k + 30)) + k * 1.7);
+    // Each fades in and out over its own long cycle and flickers like a flame.
+    const life = Math.max(0, Math.sin(t * (0.09 + 0.05 * hash(k + 40)) + hash(k + 50) * 6.3));
+    const flicker = 0.75 + 0.25 * Math.sin(t * 13 + k * 5) * Math.sin(t * 7.3 + k);
+    drawGhostLight(ctx, x, y, 7 + 5 * hash(k + 60), alpha * life * flicker);
+  }
+}
+
+/** Fog rolling sideways across the box, thicker low down. */
+function drawFog(ctx: SKRSContext2D, t: number, box: { x: number; y: number; w: number; h: number }, alpha: number) {
+  for (let k = 0; k < 7; k++) {
+    const span = box.w + 1400;
+    const x = box.x - 700 + ((hash(k + 900) * span + t * (14 + 10 * hash(k + 910)) * (k % 2 ? 1 : -1)) % span + span) % span;
+    const y = box.y + box.h * (0.55 + 0.4 * hash(k + 920));
+    const r = 380 + 260 * hash(k + 930);
+    const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+    g.addColorStop(0, `rgba(170,200,195,${alpha * (0.08 + 0.06 * hash(k + 940))})`);
+    g.addColorStop(1, "rgba(170,200,195,0)");
+    ctx.fillStyle = g;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(1.8, 0.55);
+    ctx.translate(-x, -y);
+    ctx.fillRect(x - r, y - r, r * 2, r * 2);
+    ctx.restore();
+  }
+}
+
+/** Film grain: specks that change every frame. */
+function drawGrain(ctx: SKRSContext2D, t: number, alpha: number) {
+  const f = Math.floor(t * FPS);
+  for (let k = 0; k < 500; k++) {
+    const v = hash(k * 3 + f * 1013);
+    ctx.fillStyle = v > 0.5 ? `rgba(255,255,255,${alpha})` : `rgba(0,0,0,${alpha * 1.6})`;
+    ctx.fillRect(hash(k + f * 7919) * F.w, hash(k * 7 + f * 104729) * F.h, 2, 2);
+  }
+}
+
+/** How dark the horror look's failing light makes the frame at t (0 = none): rare quick dips. */
+function bulbDip(t: number) {
+  const slot = Math.floor(t * 12);
+  if (hash(slot * 1.37 + 5) > 0.012) return 0;
+  return 0.35 + 0.3 * hash(slot + 11);
+}
+
+/** The horror look's ghost flame: a flickering teardrop of green fire standing on (x, y), `h` tall. */
+function drawFlame(ctx: SKRSContext2D, x: number, y: number, h: number, t: number, alpha: number) {
+  if (alpha <= 0 || h <= 1) return;
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  const halo = ctx.createRadialGradient(x, y - h * 0.4, 0, x, y - h * 0.4, h * 2.4);
+  halo.addColorStop(0, `rgba(${ACCRGB},0.35)`);
+  halo.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.fillStyle = halo;
+  ctx.fillRect(x - h * 2.4, y - h * 2.8, h * 4.8, h * 4.8);
+  const layer = (scale: number, fill: string, k: number) => {
+    const hh = h * scale * (1 + 0.08 * Math.sin(t * 11 + k) + 0.05 * Math.sin(t * 23 + k * 2));
+    const w = hh * 0.36;
+    const sway = hh * 0.12 * Math.sin(t * 3.1 + k) + hh * 0.05 * Math.sin(t * 8.7);
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.bezierCurveTo(x - w * 1.3, y - hh * 0.05, x - w * 0.9, y - hh * 0.6, x + sway, y - hh);
+    ctx.bezierCurveTo(x + w * 0.9, y - hh * 0.6, x + w * 1.3, y - hh * 0.05, x, y);
+    ctx.fillStyle = fill;
+    ctx.fill();
+  };
+  ctx.shadowColor = `rgba(${ACCRGB},0.8)`;
+  ctx.shadowBlur = 40;
+  layer(1, "rgba(40,190,150,0.75)", 0);
+  ctx.shadowBlur = 0;
+  layer(0.72, `rgba(${ACCRGB},0.9)`, 1.3);
+  layer(0.42, "rgba(235,255,245,0.95)", 2.6);
+  ctx.restore();
+}
+
 /** The paper look's page colour. */
 const PAPER_BG = "#F4ECDB";
 
@@ -1499,6 +1610,16 @@ function drawPulseBackdrop(ctx: SKRSContext2D, t: number) {
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, F.w, F.h);
   };
+  if (HORROR) {
+    // Near-black, a sick green glow low down, an ember red far off, fog and ghost lights in the margins.
+    ctx.fillStyle = P_BG;
+    ctx.fillRect(0, 0, F.w, F.h);
+    glow(F.w * (0.3 + 0.1 * Math.sin(t * 0.07)), F.h * 1.05, F.w * 0.6, `rgba(${ACCRGB},0.1)`);
+    glow(F.w * (0.9 + 0.04 * Math.cos(t * 0.09)), F.h * -0.05, F.w * 0.45, `rgba(${HOTRGB},0.08)`);
+    drawFog(ctx, t, { x: 0, y: 0, w: F.w, h: F.h }, 1);
+    drawGhostLights(ctx, t, { x: 0, y: 0, w: F.w, h: F.h }, 6, 0.8);
+    return;
+  }
   if (FROST) {
     // A cold night blue, an orange warmth low down (the Madras sun outside), frost in the corners, snow drifting.
     const sky = ctx.createLinearGradient(0, 0, 0, F.h);
@@ -2722,7 +2843,8 @@ export async function framePainter(b: Built, height: number, frame: Frame = WIDE
   NIGHT = b.video.look === "night";
   PAPER = b.video.look === "paper";
   FROST = b.video.look === "frost";
-  PULSE = b.video.look === "pulse" || FEED || NIGHT || PAPER || FROST;
+  HORROR = b.video.look === "horror";
+  PULSE = b.video.look === "pulse" || FEED || NIGHT || PAPER || FROST || HORROR;
   usePalette(b.video.look);
   CLEAN = !!b.video.clean || STORY || PULSE;
   loadTamilFonts();
@@ -2838,6 +2960,21 @@ export async function framePainter(b: Built, height: number, frame: Frame = WIDE
         };
         if (si > 0 && u < 0.5) flip(si - 1, 1 - easeInOut(u * 2));
         else flip(si, si > 0 ? easeOut((u - 0.5) * 2) : 1);
+      } else if (HORROR) {
+        // A failing bulb: the light stutters off and on, the old picture flashing back once, then the new one fades up out of the dark.
+        if (u < 1) {
+          const showOld = u < 0.35 || (u > 0.5 && u < 0.58);
+          const k = showOld ? si - 1 : si;
+          drawPulsePicture(ctx, pictures[stretches[k].key], stretches[k].key, prog(stretches[k]), k, 0);
+          const dark = u < 0.35 ? u / 0.35 : u < 0.5 ? 1 : u < 0.58 ? 0.55 : u < 0.66 ? 1 : 1 - (u - 0.66) / 0.34;
+          ctx.save();
+          ctx.beginPath();
+          ctx.roundRect(c.x, c.y, c.w, c.h, c.r);
+          ctx.clip();
+          ctx.fillStyle = `rgba(0,0,0,${0.92 * clamp01(dark)})`;
+          ctx.fillRect(c.x, c.y, c.w, c.h);
+          ctx.restore();
+        } else drawPulsePicture(ctx, pictures[st.key], st.key, prog(st), si, 0);
       } else if (FROST) {
         // The next picture runs down over the last one like meltwater, its edge wavy with a few long drips.
         if (u < 1) {
@@ -2872,7 +3009,18 @@ export async function framePainter(b: Built, height: number, frame: Frame = WIDE
       ctx.roundRect(c.x, c.y, c.w, c.h, c.r);
       ctx.clip();
       // The seam of a slide: a teal bar (a lime one across, in the feed).
-      if (FROST) {
+      if (HORROR) {
+        // Drained of colour and pushed green, the light breathing like a candle and now and then dipping.
+        ctx.globalCompositeOperation = "saturation";
+        ctx.fillStyle = "rgba(128,128,128,0.45)";
+        ctx.fillRect(c.x, c.y, c.w, c.h);
+        ctx.globalCompositeOperation = "source-over";
+        ctx.fillStyle = "rgba(10,40,32,0.18)";
+        ctx.fillRect(c.x, c.y, c.w, c.h);
+        const breath = 0.06 + 0.04 * Math.sin(t * 2.1) * Math.sin(t * 0.7) + bulbDip(t);
+        ctx.fillStyle = `rgba(0,0,0,${breath})`;
+        ctx.fillRect(c.x, c.y, c.w, c.h);
+      } else if (FROST) {
         // The melting edge glints ice-blue.
         if (u < 1) {
           ctx.strokeStyle = `rgba(${ACCRGB},0.9)`;
@@ -2900,8 +3048,28 @@ export async function framePainter(b: Built, height: number, frame: Frame = WIDE
       ctx.fillRect(c.x, c.y, c.w, c.h);
       // Frost: looking out through a cold window, ice feathering in from its corners.
       if (FROST) drawFrost(ctx, t, 0.75);
+      if (HORROR) {
+        // Fog drifting across the picture, a few ghost lights in it, and a heavy vignette closing in.
+        drawFog(ctx, t, c, 1);
+        drawGhostLights(ctx, t, c, 3, 0.7);
+        const cx = c.x + c.w / 2;
+        const cy = c.y + c.h / 2;
+        const vg = ctx.createRadialGradient(cx, cy, Math.min(c.w, c.h) * 0.3, cx, cy, Math.max(c.w, c.h) * 0.62);
+        vg.addColorStop(0, "rgba(0,0,0,0)");
+        vg.addColorStop(1, "rgba(0,0,0,0.6)");
+        ctx.fillStyle = vg;
+        ctx.fillRect(c.x, c.y, c.w, c.h);
+      }
       ctx.restore();
-      if (FROST) {
+      if (HORROR) {
+        // The screen's edge: a faint ghost-green line, brighter at the bottom left, fading to ember at the top right.
+        const edge = ctx.createLinearGradient(c.x, c.y + c.h, c.x + c.w, c.y);
+        edge.addColorStop(0, `rgba(${ACCRGB},0.6)`);
+        edge.addColorStop(0.55, "rgba(255,255,255,0.06)");
+        edge.addColorStop(1, `rgba(${HOTRGB},0.45)`);
+        ctx.strokeStyle = edge;
+        ctx.lineWidth = 3;
+      } else if (FROST) {
         // The window's edge: ice blue, warming to orange at the bottom right.
         const edge = ctx.createLinearGradient(c.x, c.y, c.x + c.w, c.y + c.h);
         edge.addColorStop(0, "rgba(230,248,255,0.9)");
@@ -3068,6 +3236,45 @@ export async function framePainter(b: Built, height: number, frame: Frame = WIDE
       ctx.fillStyle = SNOW;
       ctx.font = `34px ${TB}`;
       ctx.fillText(ch.name, tw + 22, 31);
+      ctx.restore();
+    } else if (ch && HORROR && cardT < CHAPTER_GAP + 0.4) {
+      // Darkness falls over everything; a ghost flame flares up and lights the chapter's name, then blows out in a wisp of smoke.
+      const fall = clamp01(cardT / 0.3);
+      const lift = easeInOut(clamp01((cardT - CHAPTER_GAP) / 0.4));
+      ctx.save();
+      ctx.globalAlpha = fall * (1 - lift);
+      ctx.fillStyle = "rgba(0,0,0,0.9)";
+      ctx.fillRect(0, 0, F.w, F.h);
+      ctx.restore();
+      // The flame: catches with a jump, burns, and shrinks to nothing as it is blown out.
+      const grow = cardT < 0.25 ? 0 : easeOutBack(clamp01((cardT - 0.25) / 0.35));
+      const out = clamp01((cardT - (CHAPTER_GAP - 0.35)) / 0.35);
+      const fh = 170 * grow * (1 - easeInOut(out));
+      const fy = F.chapterY - 120;
+      drawFlame(ctx, areaX, fy, fh, t, 1 - lift);
+      // Its smoke curling up once it is out.
+      if (out > 0) {
+        for (let k = 0; k < 6; k++) {
+          const s = clamp01(out * 1.4 - k * 0.12) + lift;
+          if (s <= 0) continue;
+          ctx.fillStyle = `rgba(190,200,200,${0.18 * (1 - clamp01(s))})`;
+          ctx.beginPath();
+          ctx.arc(areaX + 30 * Math.sin(s * 6 + k), fy - 40 - s * 200, 14 + s * 40, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      // The words, lit by the flame: they fade in as it catches and shiver a little with its light.
+      const lit = rise(cardT, 0.35, 0.5) * (1 - lift) * (0.85 + 0.15 * Math.sin(t * 17) * Math.sin(t * 6.1));
+      ctx.save();
+      ctx.globalAlpha = lit;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.font = `44px ${TB}`;
+      ctx.fillStyle = `rgba(${HOTRGB},0.95)`;
+      ctx.fillText(b.video.countdown ? `நம்பர் ${rankOf(ch.no)}` : `அத்தியாயம் ${num}`, areaX, F.chapterY + 40);
+      ctx.shadowColor = `rgba(${ACCRGB},0.7)`;
+      ctx.shadowBlur = 36;
+      fitText(ctx, ch.name, areaX, F.chapterY + 150, 112, Math.min(1300, 2 * (Math.min(areaX, F.w - areaX) - edge())), SNOW, TB);
       ctx.restore();
     } else if (ch && FROST && cardT < CHAPTER_GAP + 0.4) {
       // A block of ice drops in over the darkened screen with the chapter frozen inside it, then slides down and away, dripping.
@@ -3467,6 +3674,8 @@ export async function framePainter(b: Built, height: number, frame: Frame = WIDE
       ctx.fillText(F.note, F.w / 2, 115);
     }
 
+    if (HORROR) drawGrain(ctx, t, 0.06);
+
     const fade = Math.max(1 - Math.min(1, t / 0.6), clamp01((t - (b.duration - 0.8)) / 0.8));
     if (fade > 0) {
       ctx.fillStyle = `rgba(0,0,0,${fade})`;
@@ -3505,7 +3714,7 @@ export async function renderExplainer(b: Built, outPath: string, workDir: string
   const musicPath = join(workDir, "music.wav");
   const sfxPath = join(workDir, "sfx.wav");
   await writeFile(voicePath, voiceWav);
-  const bed = { pulse: pulseMusic, lofi: lofiMusic, night: nightMusic, bright: brightMusic, voyage: voyageMusic, calm: calmMusic }[b.video.music ?? "calm"];
+  const bed = { pulse: pulseMusic, lofi: lofiMusic, night: nightMusic, bright: brightMusic, voyage: voyageMusic, horror: horrorMusic, calm: calmMusic }[b.video.music ?? "calm"];
   await writeFile(musicPath, bed(b.duration + 0.5, musicSeed));
   await writeFile(sfxPath, sfxTrack(b.duration + 0.5, b.sfx));
 

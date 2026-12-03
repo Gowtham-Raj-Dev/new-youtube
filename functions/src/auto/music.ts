@@ -592,6 +592,122 @@ export function voyageMusic(seconds: number, seed: number): Buffer {
   return stereoWav(roomL, roomR);
 }
 
+/**
+ * A horror bed for the horror-look explainers (Ulagam Ippo 12 on), synthesised from
+ * scratch: a low D drone with a minor second rubbing against it, wind breathing in
+ * and out, a music box playing a slow, slightly out-of-tune lullaby in D minor, a
+ * cluster of high strings swelling now and then, a slow heartbeat in some stretches
+ * and a deep boom every sixteen bars. At 60 BPM; quiet enough to sit under a voice.
+ */
+export function horrorMusic(seconds: number, seed: number): Buffer {
+  const beat = 1;
+  const bar = beat * 4;
+  const n = Math.round(SR * seconds);
+  const wetL = new Float32Array(n);
+  const wetR = new Float32Array(n);
+  const dry = new Float32Array(n);
+  let state = (Math.abs(Math.floor(seed)) % 2147483646) + 1;
+  const rnd = () => (state = (state * 16807) % 2147483647) / 2147483647;
+  const each = (start: number, len: number, f: (t: number, i: number) => void) => {
+    const i0 = Math.round(start * SR);
+    const count = Math.min(n - i0, Math.round(len * SR));
+    for (let i = 0; i < count; i++) f(i / SR, i0 + i);
+  };
+
+  // The drone, all the way through: D and A low down, an E-flat a minor second above the D, beating slowly.
+  for (let i = 0; i < n; i++) {
+    const t = i / SR;
+    const swell = 0.75 + 0.25 * Math.sin(2 * Math.PI * t / 23);
+    const rub = 0.5 + 0.5 * Math.sin(2 * Math.PI * t / 41 + 1);
+    const w = 2 * Math.PI * t;
+    const l = Math.sin(w * midi(38) * 0.998) + 0.6 * Math.sin(w * midi(45) * 1.001) + 0.28 * rub * Math.sin(w * midi(51) * 0.997) + 0.2 * Math.sin(w * midi(26));
+    const r = Math.sin(w * midi(38) * 1.002) + 0.6 * Math.sin(w * midi(45) * 0.999) + 0.28 * rub * Math.sin(w * midi(51) * 1.003) + 0.2 * Math.sin(w * midi(26));
+    wetL[i] += l * swell * 0.02;
+    wetR[i] += r * swell * 0.02;
+  }
+  // Wind: noise through a slow, wandering filter.
+  {
+    let low = 0;
+    let band = 0;
+    for (let i = 0; i < n; i++) {
+      const t = i / SR;
+      const k = 0.006 + 0.012 * (0.5 + 0.5 * Math.sin(t * 0.37 + Math.sin(t * 0.11) * 2));
+      low += (rnd() * 2 - 1 - low) * k;
+      band += (low - band) * 0.05;
+      const x = (low - band) * (0.5 + 0.5 * Math.sin(t * 0.21)) * 0.5;
+      wetL[i] += x;
+      wetR[i] += x * 0.8;
+    }
+  }
+  // Music box tine, its pitch wavering a little as if the spring is tired.
+  const tine = (at: number, freq: number, vel: number, pan: number) =>
+    each(at, 3, (t, i) => {
+      const env = Math.min(1, t / 0.002) * Math.exp(-t * 1.6);
+      const f = freq * (1 + 0.006 * Math.sin(t * 5.5));
+      const x = (Math.sin(2 * Math.PI * f * t) + 0.3 * Math.exp(-t * 7) * Math.sin(2 * Math.PI * f * 5.4 * t)) * env * vel;
+      wetL[i] += x * (1 - pan);
+      wetR[i] += x * pan;
+    });
+  // A high string cluster: three close notes swelling up and away.
+  const strings = (at: number, notes: number[], len: number) =>
+    each(at, len, (t, i) => {
+      const env = Math.sin(Math.PI * Math.min(1, t / len)) ** 2 * 0.008;
+      let l = 0;
+      let r = 0;
+      for (const m of notes) {
+        const f = midi(m) * (1 + 0.003 * Math.sin(t * 6 + m));
+        l += Math.sin(2 * Math.PI * f * 0.999 * t) + 0.3 * Math.sin(4 * Math.PI * f * t);
+        r += Math.sin(2 * Math.PI * f * 1.001 * t) + 0.3 * Math.sin(4 * Math.PI * f * t);
+      }
+      wetL[i] += l * env;
+      wetR[i] += r * env;
+    });
+  const thump = (at: number, freq: number, vel: number) =>
+    each(at, 0.35, (t, i) => {
+      dry[i] += Math.sin(2 * Math.PI * (freq * t + (30 / 18) * (1 - Math.exp(-t * 18)))) * Math.exp(-t * 11) * vel;
+    });
+  const boom = (at: number) =>
+    each(at, 3, (t, i) => {
+      dry[i] += Math.sin(2 * Math.PI * (32 * t + (30 / 4) * (1 - Math.exp(-t * 4)))) * Math.exp(-t * 1.4) * 0.3;
+    });
+
+  // The lullaby, two bars a phrase, every other phrase left silent so it comes and goes.
+  const phrases = [
+    [62, 65, 69, 68],
+    [67, 65, 64, 62],
+    [62, 65, 69, 74],
+    [73, 70, 69, 68],
+  ];
+  const offset = Math.abs(Math.floor(seed)) % phrases.length;
+  for (let b = 0; b * bar < seconds; b++) {
+    const at = b * bar;
+    const phraseNo = Math.floor(b / 2);
+    if (b >= 2 && phraseNo % 2 === 0 && b % 2 === 0) {
+      const phrase = phrases[(phraseNo / 2 + offset) % phrases.length];
+      phrase.forEach((m, k) => {
+        if (k > 0 && rnd() < 0.12) return;
+        tine(at + k * beat * 1.5 + (rnd() - 0.5) * 0.04, midi(m + 12), 0.05 + rnd() * 0.01, 0.3 + rnd() * 0.4);
+      });
+    }
+    if (b % 8 === 4) strings(at, rnd() < 0.5 ? [74, 75, 78] : [81, 82, 85], bar * 2);
+    // The heartbeat: bars 4–11 of every 24, slow and low.
+    if (b % 24 >= 4 && b % 24 < 12) {
+      for (const k of [0, 2]) {
+        thump(at + k * beat, 52, 0.22);
+        thump(at + k * beat + 0.28, 46, 0.15);
+      }
+    }
+    if (b % 16 === 15) boom(at + beat * 2);
+  }
+  const roomL = room(wetL, 0);
+  const roomR = room(wetR, 23);
+  for (let s = 0; s < n; s++) {
+    roomL[s] += dry[s];
+    roomR[s] += dry[s];
+  }
+  return stereoWav(roomL, roomR);
+}
+
 /** 16-bit stereo WAV of the two channels, brought to a peak of 0.7, faded in and out. */
 function stereoWav(wetL: Float32Array, wetR: Float32Array): Buffer {
   const n = wetL.length;
