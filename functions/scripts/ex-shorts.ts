@@ -26,6 +26,8 @@ function parts(v: ExVideo): ExLine[][] {
     if (i === 0 || (l.chapter && v.lines.slice(0, i).some((p) => p.chapter))) out.push([]);
     out[out.length - 1].push(l);
   });
+  // The goodbye chapter on its own is never posted as a Short, so it is not counted: the part before it says "full video on the channel", not "next: part N".
+  if (out.length > 1 && out[out.length - 1][0].chapter === "டாட்டா!") out.pop();
   return out;
 }
 
@@ -75,8 +77,9 @@ async function main() {
   const lines = all[no - 1];
   const b = buildPart(v, lines, no, all.length);
   // An alcohol video (one with a warning card) carries the health warning on every Short, not only the first.
-  const note = v.lines.some((l) => l.overlay?.kind === "warning") ? "மது அருந்துதல் உடல் நலத்துக்கு கேடு" : undefined;
-  const frame = { ...TALL, tag: `${v.title} · பாகம் ${no}/${all.length}`, note };
+  // Only an alcohol warning counts (video 12 has a "don't play with marsh gas" warning card, which is not about alcohol).
+  const note = v.lines.some((l) => l.overlay?.kind === "warning" && l.overlay.text.includes("மது")) ? "மது அருந்துதல் உடல் நலத்துக்கு கேடு" : undefined;
+  const frame = { ...TALL, tag: `${v.shortTag ?? v.title} · பாகம் ${no}/${all.length}`, note };
   // Without the characters Windows file names can't have (a chapter like "இந்தியாவுக்கு என்ன?").
   const name = `${String(no).padStart(2, "0")} ${lines.find((l) => l.chapter)?.chapter ?? v.title}`.replace(/[?<>:"/\\|*]/g, "").trim();
   console.log(`${name} · ${b.duration.toFixed(1)} s`);

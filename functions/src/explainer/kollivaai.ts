@@ -134,6 +134,7 @@ export const KOLLIVAAI: ExVideo = {
   title: "கொள்ளிவாய் பிசாசு! ராத்திரியில துரத்தும் மர்ம நெருப்பு - உண்மை என்ன?",
   lines: LINES,
   images: IMAGES,
+  shortTag: "கொள்ளிவாய் பிசாசு",
   clean: true,
   look: "horror",
   music: "horror",

@@ -247,6 +247,8 @@ export interface ExVideo {
   music?: "calm" | "pulse" | "lofi" | "night" | "bright" | "voyage" | "horror";
   /** A Short of its own (9:16, 1080×1920), not a long video cut into parts. */
   tall?: boolean;
+  /** A short name for the label at the top of each Short cut from this video (the full title is often too long). */
+  shortTag?: string;
   /** A "Top N" video: chapter cards count down (big 3, 2, 1) instead of "அத்தியாயம் N". */
   countdown?: boolean;
   /** Seconds of chapter card before a chapter's first line (default 2.2). */
@@ -3660,7 +3662,12 @@ export async function framePainter(b: Built, height: number, frame: Frame = WIDE
       ctx.fillStyle = PAPER ? shade(0.7) : "rgba(255,255,255,0.75)";
       ctx.fillText(HANDLE, F.w - 36, F.handleY);
     }
-    if (F.tag) pill(ctx, F.tag, F.w / 2, 170, 36, YELLOW, INK);
+    if (F.tag) {
+      // Shrunk to stay inside the frame when the label is long.
+      ctx.font = `36px ${TB}`;
+      const size = Math.max(22, Math.min(36, (36 * (F.w - 2 * edge() - 44)) / ctx.measureText(F.tag).width));
+      pill(ctx, F.tag, F.w / 2, 170, size, YELLOW, INK);
+    }
     if (F.note) {
       ctx.font = `28px ${TB}`;
       const w = ctx.measureText(F.note).width + 40;
