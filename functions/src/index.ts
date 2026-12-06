@@ -13,3 +13,4 @@ export { deleteAccount } from "./account/delete-account";
 export { saveAutoShorts, makeAutoShortNow, autoShortsDaily } from "./auto/functions";
 export { budgetGuard } from "./auto/budget";
 export { codeloveSendMail } from "./codelove/mail";
+export { codeloveWelcome } from "./codelove/welcome";

@@ -16,11 +16,11 @@ import { getAuth } from "firebase-admin/auth";
  * POST { items: [{ email, subject, html }] }  (at most 20 per call, sent one by one)
  *   → { results: [{ email, ok, error? }] }
  */
-const ZOHO_CLIENT_ID = defineSecret("ZOHO_CLIENT_ID");
-const ZOHO_CLIENT_SECRET = defineSecret("ZOHO_CLIENT_SECRET");
-const ZOHO_REFRESH_TOKEN = defineSecret("ZOHO_REFRESH_TOKEN");
+export const ZOHO_CLIENT_ID = defineSecret("ZOHO_CLIENT_ID");
+export const ZOHO_CLIENT_SECRET = defineSecret("ZOHO_CLIENT_SECRET");
+export const ZOHO_REFRESH_TOKEN = defineSecret("ZOHO_REFRESH_TOKEN");
 
-const OWNER = "gowthamraje1221@gmail.com";
+export const OWNER = "gowthamraje1221@gmail.com";
 const FROM = "gowtham@codelove.in";
 const FROM_NAME = "Gowtham · CodeLove";
 const ORIGINS = ["https://admin.codelove.in", "http://localhost:5500"];
@@ -63,6 +63,29 @@ async function zohoAccount(auth: string): Promise<string> {
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+/** True when the token is the owner's verified codelove-analytics sign-in. */
+export async function verifyOwner(idToken: string): Promise<boolean> {
+  try {
+    const user = await getAuth(clApp()).verifyIdToken(idToken);
+    return user.email?.toLowerCase() === OWNER && user.email_verified === true;
+  } catch {
+    return false;
+  }
+}
+
+/** Sends one mail from gowtham@codelove.in; throws with Zoho's reason when it fails. */
+export async function zohoSend(email: string, subject: string, html: string): Promise<void> {
+  const auth = `Zoho-oauthtoken ${await zohoToken()}`;
+  const account = await zohoAccount(auth);
+  const r = await fetch(`${ZOHO_MAIL}/api/accounts/${account}/messages`, {
+    method: "POST",
+    headers: { Authorization: auth, "Content-Type": "application/json" },
+    body: JSON.stringify({ fromAddress: `${FROM_NAME} <${FROM}>`, toAddress: email, subject, content: html, mailFormat: "html", askReceipt: "no" }),
+  });
+  const j = (await r.json().catch(() => ({}))) as { status?: { code?: number; description?: string }; data?: { moreInfo?: string } };
+  if (!r.ok || (j.status?.code ?? 200) !== 200) throw new Error(j.data?.moreInfo || j.status?.description || `HTTP ${r.status}`);
+}
+
 export const codeloveSendMail = onRequest(
   { secrets: [ZOHO_CLIENT_ID, ZOHO_CLIENT_SECRET, ZOHO_REFRESH_TOKEN], timeoutSeconds: 120, memory: "256MiB", maxInstances: 2 },
   async (req, res) => {
@@ -77,11 +100,7 @@ export const codeloveSendMail = onRequest(
     if (req.method !== "POST") { res.status(405).json({ error: "POST only" }); return; }
 
     // Owner only, proven by a codelove-analytics ID token with a verified address.
-    try {
-      const idToken = String(req.headers.authorization ?? "").replace(/^Bearer\s+/i, "");
-      const user = await getAuth(clApp()).verifyIdToken(idToken);
-      if (user.email?.toLowerCase() !== OWNER || user.email_verified !== true) throw new Error("not owner");
-    } catch {
+    if (!(await verifyOwner(String(req.headers.authorization ?? "").replace(/^Bearer\s+/i, "")))) {
       res.status(403).json({ error: "Only the owner can send mail." });
       return;
     }
