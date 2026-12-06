@@ -708,6 +708,200 @@ export function horrorMusic(seconds: number, seed: number): Buffer {
   return stereoWav(roomL, roomR);
 }
 
+/**
+ * The ruins look's bed (video 13 on): a desert night. A tanpura-like drone on D (Pa–Sa–Sa–Sa
+ * plucked in a slow cycle, bright and buzzing), sand wind in gusts, a lonely breathy flute
+ * playing a few notes of a Bhairav-like phrase (D E♭ F♯ G A B♭ C♯) now and then, a low
+ * frame-drum thud like distant footsteps in some bars, and a deep boom every sixteen bars.
+ * At 56 BPM; all synthesised, so Content ID safe.
+ */
+export function ruinsMusic(seconds: number, seed: number): Buffer {
+  const beat = 60 / 56;
+  const bar = beat * 4;
+  const n = Math.round(SR * seconds);
+  const wetL = new Float32Array(n);
+  const wetR = new Float32Array(n);
+  const dry = new Float32Array(n);
+  let state = (Math.abs(Math.floor(seed)) % 2147483646) + 1;
+  const rnd = () => (state = (state * 16807) % 2147483647) / 2147483647;
+  const each = (start: number, len: number, f: (t: number, i: number) => void) => {
+    const i0 = Math.round(start * SR);
+    const count = Math.min(n - i0, Math.round(len * SR));
+    for (let i = 0; i < count; i++) f(i / SR, i0 + i);
+  };
+  // Tanpura string: many harmonics, a slow bloom of the upper ones (the jivari buzz), a long decay.
+  const pluck = (at: number, freq: number, vel: number, pan: number) =>
+    each(at, 4.5, (t, i) => {
+      const env = Math.min(1, t / 0.01) * Math.exp(-t * 0.7);
+      const bloom = 0.3 + 0.7 * Math.sin(Math.min(Math.PI / 2, t * 1.2));
+      let x = 0;
+      for (let h = 1; h <= 9; h++) x += (Math.sin(2 * Math.PI * freq * h * t * (1 + 0.0004 * h)) / h) * (h > 3 ? bloom : 1);
+      x *= env * vel;
+      wetL[i] += x * (1 - pan);
+      wetR[i] += x * pan;
+    });
+  const SA = midi(50);
+  const PA = midi(45);
+  for (let at = 0; at < seconds; at += beat * 4) {
+    pluck(at, PA, 0.016, 0.4);
+    pluck(at + beat, SA * 2, 0.012, 0.6);
+    pluck(at + beat * 2, SA * 2, 0.012, 0.55);
+    pluck(at + beat * 3, SA, 0.018, 0.45);
+  }
+  // Wind: filtered noise rising and falling in gusts, a little whistle on top.
+  {
+    let low = 0;
+    let band = 0;
+    for (let i = 0; i < n; i++) {
+      const t = i / SR;
+      const g = 0.62 + 0.25 * Math.sin(t * 0.31) + 0.13 * Math.sin(t * 0.83 + 1.3);
+      const k = 0.004 + 0.016 * g;
+      low += (rnd() * 2 - 1 - low) * k;
+      band += (low - band) * 0.04;
+      const x = (low - band) * g * 0.7 + Math.sin(2 * Math.PI * (900 + 200 * Math.sin(t * 0.2)) * t) * 0.0015 * g * g;
+      wetL[i] += x;
+      wetR[i] += x * 0.85;
+    }
+  }
+  // The flute: a sine with breath noise and a slow vibrato, sliding into each note.
+  const flute = (at: number, from: number, to: number, len: number, vel: number) =>
+    each(at, len, (t, i) => {
+      const env = Math.min(1, t / 0.25) * Math.min(1, (len - t) / 0.5);
+      const f = (from + (to - from) * Math.min(1, t / 0.12)) * (1 + 0.006 * Math.sin(2 * Math.PI * 5 * t) * Math.min(1, t / 0.6));
+      const breath = (rnd() * 2 - 1) * 0.12;
+      const x = (Math.sin(2 * Math.PI * f * t) + 0.15 * Math.sin(4 * Math.PI * f * t) + breath) * env * vel;
+      wetL[i] += x * 0.6;
+      wetR[i] += x * 0.4;
+    });
+  const phrases = [
+    [74, 75, 74, 71, 69],
+    [69, 70, 73, 74],
+    [74, 79, 78, 75, 74],
+    [62, 63, 66, 67, 69, 67],
+  ];
+  const offset = Math.abs(Math.floor(seed)) % phrases.length;
+  const thud = (at: number, vel: number) =>
+    each(at, 0.6, (t, i) => {
+      dry[i] += (Math.sin(2 * Math.PI * (48 * t + 6 * (1 - Math.exp(-t * 14)))) * Math.exp(-t * 7) + (rnd() * 2 - 1) * Math.exp(-t * 60) * 0.3) * vel;
+    });
+  const boom = (at: number) =>
+    each(at, 3.5, (t, i) => {
+      dry[i] += Math.sin(2 * Math.PI * (30 * t + 7 * (1 - Math.exp(-t * 3)))) * Math.exp(-t * 1.2) * 0.3;
+    });
+  for (let b = 0; b * bar < seconds; b++) {
+    const at = b * bar;
+    // A phrase every 8 bars from bar 4, each note long and alone.
+    if (b >= 4 && b % 8 === 4) {
+      const ph = phrases[(Math.floor(b / 8) + offset) % phrases.length];
+      let prev = midi(ph[0]);
+      ph.forEach((m, k) => {
+        const len = beat * (k === ph.length - 1 ? 3 : 1.5);
+        flute(at + k * beat * 1.5, prev, midi(m), len, 0.022);
+        prev = midi(m);
+      });
+    }
+    // Footsteps: two slow thuds a bar in bars 8–15 of every 24.
+    if (b % 24 >= 8 && b % 24 < 16) {
+      thud(at, 0.2);
+      thud(at + beat * 2, 0.15);
+    }
+    if (b % 16 === 15) boom(at + beat * 2);
+  }
+  const roomL = room(wetL, 0);
+  const roomR = room(wetR, 23);
+  for (let s = 0; s < n; s++) {
+    roomL[s] += dry[s];
+    roomR[s] += dry[s];
+  }
+  return stereoWav(roomL, roomR);
+}
+
+/**
+ * The night-camera look's bed (video 14 on): found-footage tension. A low synth pulse on
+ * every beat (C, filtered, with a sub), a thin high tone beating against its neighbour, soft
+ * radio static that swells and fades, a ticking like the camera's motor, reversed-sounding
+ * swells into every eighth bar and a hit every sixteen. At 80 BPM; all synthesised.
+ */
+export function nightcamMusic(seconds: number, seed: number): Buffer {
+  const beat = 60 / 80;
+  const bar = beat * 4;
+  const n = Math.round(SR * seconds);
+  const wetL = new Float32Array(n);
+  const wetR = new Float32Array(n);
+  const dry = new Float32Array(n);
+  let state = (Math.abs(Math.floor(seed)) % 2147483646) + 1;
+  const rnd = () => (state = (state * 16807) % 2147483647) / 2147483647;
+  const each = (start: number, len: number, f: (t: number, i: number) => void) => {
+    const i0 = Math.round(start * SR);
+    const count = Math.min(n - i0, Math.round(len * SR));
+    for (let i = 0; i < count; i++) f(i / SR, i0 + i);
+  };
+  // The thin high tone: two sines a few hertz apart, very quiet, all the way.
+  for (let i = 0; i < n; i++) {
+    const t = i / SR;
+    const sw = 0.6 + 0.4 * Math.sin(2 * Math.PI * t / 29);
+    wetL[i] += (Math.sin(2 * Math.PI * 1568 * t) + Math.sin(2 * Math.PI * 1573.5 * t)) * 0.0016 * sw;
+    wetR[i] += (Math.sin(2 * Math.PI * 1568.7 * t) + Math.sin(2 * Math.PI * 1574.2 * t)) * 0.0016 * sw;
+  }
+  // Radio static: noise through a band, swelling slowly.
+  {
+    let a = 0;
+    let bnd = 0;
+    for (let i = 0; i < n; i++) {
+      const t = i / SR;
+      const sw = Math.max(0, Math.sin(2 * Math.PI * t / 37 + 1)) ** 2;
+      a += (rnd() * 2 - 1 - a) * 0.5;
+      bnd += (a - bnd) * 0.12;
+      const x = (a - bnd) * 0.03 * (0.3 + sw);
+      wetL[i] += x;
+      wetR[i] += x;
+    }
+  }
+  const pulse = (at: number, freq: number, vel: number) =>
+    each(at, beat * 0.9, (t, i) => {
+      const env = Math.min(1, t / 0.01) * Math.exp(-t * 4);
+      const saw = 2 * ((freq * t) % 1) - 1;
+      const x = (saw * 0.35 + Math.sin(2 * Math.PI * freq * t) + 0.8 * Math.sin(Math.PI * freq * t)) * env * vel;
+      dry[i] += x;
+    });
+  const tick = (at: number, vel: number) =>
+    each(at, 0.03, (t, i) => {
+      const x = (rnd() * 2 - 1) * Math.exp(-t * 300) * vel;
+      wetL[i] += x * 0.7;
+      wetR[i] += x;
+    });
+  const swell = (end: number, len: number) =>
+    each(end - len, len, (t, i) => {
+      const u = t / len;
+      const env = u ** 3;
+      const x = (Math.sin(2 * Math.PI * 220 * (1 + u * 0.5) * t) * 0.5 + (rnd() * 2 - 1) * 0.4) * env * 0.05;
+      wetL[i] += x;
+      wetR[i] += x;
+    });
+  const hit = (at: number) =>
+    each(at, 2.5, (t, i) => {
+      dry[i] += (Math.sin(2 * Math.PI * (36 * t + 6 * (1 - Math.exp(-t * 5)))) * Math.exp(-t * 1.6) + (rnd() * 2 - 1) * Math.exp(-t * 18) * 0.4) * 0.3;
+    });
+  const roots = [36, 36, 39, 34];
+  const offset = Math.abs(Math.floor(seed)) % roots.length;
+  for (let b = 0; b * bar < seconds; b++) {
+    const at = b * bar;
+    const root = midi(roots[(Math.floor(b / 4) + offset) % roots.length]);
+    // The pulse from bar 2, dropping out for two bars in every sixteen so it breathes.
+    if (b >= 2 && b % 16 < 14) for (let k = 0; k < 4; k++) pulse(at + k * beat, root, k === 0 ? 0.12 : 0.08);
+    for (let k = 0; k < 8; k++) tick(at + k * beat * 0.5, k % 2 ? 0.02 : 0.035);
+    if (b % 8 === 7) swell(at + bar, bar);
+    if (b % 16 === 15) hit(at + bar);
+  }
+  const roomL = room(wetL, 0);
+  const roomR = room(wetR, 23);
+  for (let s = 0; s < n; s++) {
+    roomL[s] += dry[s] * 0.8;
+    roomR[s] += dry[s] * 0.8;
+  }
+  return stereoWav(roomL, roomR);
+}
+
 /** 16-bit stereo WAV of the two channels, brought to a peak of 0.7, faded in and out. */
 function stereoWav(wetL: Float32Array, wetR: Float32Array): Buffer {
   const n = wetL.length;

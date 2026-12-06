@@ -3,7 +3,7 @@ import { writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { createCanvas, GlobalFonts, loadImage, type Canvas, type Image, type SKRSContext2D } from "@napi-rs/canvas";
 import { clamp01, easeInOut, easeOut, easeOutBack, INK, talkEnvelope } from "../auto/cartoon";
-import { brightMusic, calmMusic, horrorMusic, lofiMusic, nightMusic, pulseMusic, voyageMusic } from "../auto/music";
+import { brightMusic, calmMusic, horrorMusic, lofiMusic, nightcamMusic, nightMusic, pulseMusic, ruinsMusic, voyageMusic } from "../auto/music";
 import { loadFonts, run } from "../auto/render";
 import { sfxTrack, type SfxEvent, type SfxKind } from "../auto/sfx";
 
@@ -101,6 +101,12 @@ let PAPER = false;
 let FROST = false;
 /** The horror look: the pulse look's drawing in the dark, with fog and ghost lights. */
 let HORROR = false;
+/** The ruins look (video 13 on): the horror look in a moonlit desert, sand and old burnt photographs. */
+let RUINS = false;
+/** The night-camera look (video 14 on): the horror look through green night vision, REC and static. */
+let CAM = false;
+/** The host stands still (`calmHost`). */
+let CALM = false;
 const FPS = 30;
 const RATE = 24_000;
 export const HANDLE = "@ulagamippo";
@@ -113,6 +119,15 @@ export const HOST_VOICE = {
   narrator: "Leda",
   style: "Speak as a cheerful, cute 8-year-old Tamil boy telling a story to his friends: small, light, bright child's voice, innocent and excited, natural and warm, clear Tamil pronunciation, a short pause after every sentence.",
   voiceRate: 1.12,
+};
+
+/**
+ * The same boy and voice for horror stories (the user, 2026-12-05: "horror tone la venum"):
+ * Leda at 1.12× as always, told to tell it hushed and slow instead of cheerful.
+ */
+export const HORROR_VOICE = {
+  ...HOST_VOICE,
+  style: "Speak as an 8-year-old Tamil boy telling a ghost story to his friends late at night: the same small, light child's voice, but hushed, slow and suspenseful, a little scared himself, softer on the scary parts, never cheerful or excited, clear Tamil pronunciation, a pause after every sentence. Read only the Tamil lines below.",
 };
 
 /** youtube-for-me/Channels/Ulagam Ippo — the bundled script runs from functions/.local. */
@@ -242,15 +257,30 @@ export interface ExVideo {
    * shown by a ghost flame flaring up in the darkness and blowing out. Chapters thud
    * with a boom, stamps with a scare sting; lines can add their own `sfx`.
    */
-  look?: "story" | "pulse" | "feed" | "night" | "paper" | "frost" | "horror";
-  /** The music bed: "calm" (default), "pulse" (a light beat), "lofi" (slow, warm keys and a lazy beat), "night" (music box over soft pads, a clock's tick), "bright" (marimba, plucked bass, shaker: light and curious), "voyage" (a lilting 6/8 sea song: celesta, squeezebox pad, frame drum) or "horror" (low drone, wind, an out-of-tune music-box lullaby, string swells, a slow heartbeat). */
-  music?: "calm" | "pulse" | "lofi" | "night" | "bright" | "voyage" | "horror";
+  /**
+   * "ruins" (video 13 on, the user's ask 2026-12-05: a new horror theme): the horror look's
+   * sounds in a moonlit desert — a night sky over dark dunes with a pale moon, sand blowing
+   * across everything, the picture an old sepia photograph with burnt edges and scratches,
+   * pictures changing behind a gust of sand, chapters carved into a sandstone slab that
+   * rises out of the dark and crumbles away.
+   * "nightcam" (video 14 on): found footage — the picture seen through a green night-vision
+   * camera with scanlines, noise, a blinking REC dot, a running timestamp and focus marks,
+   * pictures changing through a burst of static, chapters as a camera screen glitching in
+   * with the big countdown number.
+   */
+  look?: "story" | "pulse" | "feed" | "night" | "paper" | "frost" | "horror" | "ruins" | "nightcam";
+  /** The music bed: "calm" (default), "pulse" (a light beat), "lofi" (slow, warm keys and a lazy beat), "night" (music box over soft pads, a clock's tick), "bright" (marimba, plucked bass, shaker: light and curious), "voyage" (a lilting 6/8 sea song: celesta, squeezebox pad, frame drum), "horror" (low drone, wind, an out-of-tune music-box lullaby, string swells, a slow heartbeat), "ruins" (a desert drone, sand wind, a lonely bansuri-like flute, slow low drum) or "nightcam" (a pulsing low synth, a thin high tone, radio static, ticking). */
+  music?: "calm" | "pulse" | "lofi" | "night" | "bright" | "voyage" | "horror" | "ruins" | "nightcam";
+  /** The host stands still: no jumping, no shaking, no popping bigger (the user, 2026-12-05, for horror videos). */
+  calmHost?: boolean;
   /** A Short of its own (9:16, 1080×1920), not a long video cut into parts. */
   tall?: boolean;
   /** A short name for the label at the top of each Short cut from this video (the full title is often too long). */
   shortTag?: string;
   /** A "Top N" video: chapter cards count down (big 3, 2, 1) instead of "அத்தியாயம் N". */
   countdown?: boolean;
+  /** A countdown's first number, when it is not this video's own chapter count (a Short cut from a countdown video). */
+  countFrom?: number;
   /** Seconds of chapter card before a chapter's first line (default 2.2). */
   chapterGap?: number;
 }
@@ -304,6 +334,37 @@ export function voicePieces(v: ExVideo): Record<number, Buffer> {
     const pcm = readFileSync(join(dir, `${take}.pcm`));
     for (const { n, from, to } of parts) out[n] = v.voiceRate ? speedUp(pcm.subarray(from, to), v.voiceRate) : pcm.subarray(from, to);
   }
+  // The calm horror videos are told hushed, and Gemini whispers some lines far quieter than others: bring each line to the same loudness.
+  if (v.calmHost) for (const n of Object.keys(out)) out[Number(n)] = levelLine(out[Number(n)]);
+  return out;
+}
+
+/**
+ * One line brought to a steady speech loudness: the RMS of its spoken parts (20 ms windows
+ * above a floor) raised or lowered to a target, at most 4× up, with a soft limit on peaks.
+ */
+function levelLine(pcm: Buffer): Buffer {
+  const n = pcm.length >> 1;
+  const W = 480;
+  let sum = 0;
+  let count = 0;
+  for (let w = 0; (w + 1) * W <= n; w++) {
+    let s = 0;
+    for (let i = 0; i < W; i++) s += (pcm.readInt16LE((w * W + i) * 2) / 32768) ** 2;
+    if (Math.sqrt(s / W) >= 0.012) {
+      sum += s;
+      count += W;
+    }
+  }
+  if (!count) return pcm;
+  const gain = Math.min(4, Math.max(0.5, 0.11 / Math.sqrt(sum / count)));
+  const out = Buffer.alloc(n * 2);
+  for (let i = 0; i < n; i++) {
+    const x = (pcm.readInt16LE(i * 2) / 32768) * gain;
+    // tanh above 0.7 keeps the loudest syllables from clipping.
+    const y = Math.abs(x) <= 0.7 ? x : Math.sign(x) * (0.7 + 0.3 * Math.tanh((Math.abs(x) - 0.7) / 0.3));
+    out.writeInt16LE(Math.round(y * 32767), i * 2);
+  }
   return out;
 }
 
@@ -342,7 +403,7 @@ export function build(video: ExVideo, voices: Record<number, Buffer>): Built {
   let t = video.tall ? 0.3 : LEAD_IN;
   let chapterNo = 0;
   const CG = video.chapterGap ?? CHAPTER_GAP;
-  const horror = video.look === "horror";
+  const horror = video.look === "horror" || video.look === "ruins" || video.look === "nightcam";
   video.lines.forEach((line, i) => {
     if (line.chapter) {
       t += CG;
@@ -754,14 +815,21 @@ function drawHost(ctx: SKRSContext2D, host: Host, t: number, talk: number, mode:
   ctx.beginPath();
   ctx.ellipse(place.x, place.feet - 4 * s, 170 * s * (1 - air * 0.3), 26 * s * (1 - air * 0.3), 0, 0, Math.PI * 2);
   ctx.fill();
+  if (CALM && ps) {
+    // The calm host (horror videos): no jumps, no shaking, no popping bigger; only a slow lean.
+    ps.dy = 0;
+    ps.shake = 0;
+    ps.scale = 1;
+    ps.rot = Math.max(-0.03, Math.min(0.03, ps.rot));
+  }
   ctx.translate(place.x + (ps?.shake ? ps.shake * Math.sin(t * 60) * s : 0), place.feet + (ps?.dy ?? 0) * s);
-  // Sways a little, breathes, nods while he talks; and the action's own lean.
-  ctx.rotate(0.012 * Math.sin(t * 1.3) + talk * 0.012 * Math.sin(t * 6.5) + (ps?.rot ?? 0));
+  // Sways a little, breathes, nods while he talks; and the action's own lean (calm: no nodding with the voice).
+  ctx.rotate(0.012 * Math.sin(t * 1.3) + (CALM ? 0 : talk * 0.012 * Math.sin(t * 6.5)) + (ps?.rot ?? 0));
   const k = ps?.scale ?? 1;
   // Squashes as he lands.
   const squash = ps && ps.dy > -12 && ps.dy < 0 ? 0.03 : 0;
   ctx.scale(s * k * (1 + squash), s * k * (1 + 0.007 * Math.sin(t * 2.4) - squash));
-  ctx.translate(-HOST.centreX, -HOST.feetY - talk * 5);
+  ctx.translate(-HOST.centreX, -HOST.feetY - (CALM ? 0 : talk * 5));
   ctx.drawImage(host.img, 0, 0);
 
 
@@ -1325,7 +1393,13 @@ function usePalette(look: ExVideo["look"]) {
             : look === "horror"
               ? // Near-black with a green tinge, ghost-flame green, ember red.
                 ["#06090A", "#8CFFC1", "#FF4A3D", "6,9,10", "140,255,193", "255,74,61"]
-              : ["#0E1117", "#2EE6C9", "#FF5A5F", "14,17,23", "46,230,201", "255,90,95"];
+              : look === "ruins"
+                ? // Desert night brown-black, moonlit sand gold, dried-blood red.
+                  ["#0B0806", "#F0C27A", "#D23A2E", "11,8,6", "240,194,122", "210,58,46"]
+                : look === "nightcam"
+                  ? // Camera black, night-vision green, REC red.
+                    ["#020604", "#86FF73", "#FF3B3B", "2,6,4", "134,255,115", "255,59,59"]
+                  : ["#0E1117", "#2EE6C9", "#FF5A5F", "14,17,23", "46,230,201", "255,90,95"];
   P_BG = bg;
   TEAL = acc;
   CORAL = hot;
@@ -1581,6 +1655,296 @@ function drawFlame(ctx: SKRSContext2D, x: number, y: number, h: number, t: numbe
   ctx.restore();
 }
 
+// ─── The ruins look (video 13 on) ─────────────────────────────────────────────
+
+/** How hard the desert wind blows at t (0.3–1): slow gusts. */
+const gust = (t: number) => 0.62 + 0.25 * Math.sin(t * 0.31) + 0.13 * Math.sin(t * 0.83 + 1.3);
+
+/** Sand blowing sideways across the box: short warm streaks, faster and longer in a gust. */
+function drawSand(ctx: SKRSContext2D, t: number, box: { x: number; y: number; w: number; h: number }, count: number, alpha: number) {
+  const g = gust(t);
+  ctx.save();
+  ctx.lineCap = "round";
+  for (let k = 0; k < count; k++) {
+    const speed = (260 + 340 * hash(k + 3100)) * g;
+    const span = box.w + 300;
+    const x = box.x - 150 + ((hash(k + 3200) * span + t * speed) % span);
+    // Lower down there is more sand, and it skims along.
+    const yy = hash(k + 3300) ** 0.6;
+    const y = box.y + box.h * yy + 10 * Math.sin(t * 2 + k);
+    const len = (10 + 30 * hash(k + 3400)) * g;
+    ctx.strokeStyle = `rgba(${ACCRGB},${alpha * (0.12 + 0.3 * hash(k + 3500))})`;
+    ctx.lineWidth = 1 + 1.6 * hash(k + 3600);
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x - len, y - len * 0.08);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+/** A pale full moon with a wide soft halo at (x, y). */
+function drawFullMoon(ctx: SKRSContext2D, x: number, y: number, r: number) {
+  const halo = ctx.createRadialGradient(x, y, r * 0.8, x, y, r * 5);
+  halo.addColorStop(0, "rgba(255,236,200,0.22)");
+  halo.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.fillStyle = halo;
+  ctx.fillRect(x - r * 5, y - r * 5, r * 10, r * 10);
+  const disc = ctx.createRadialGradient(x - r * 0.3, y - r * 0.3, r * 0.1, x, y, r);
+  disc.addColorStop(0, "#FFF4DC");
+  disc.addColorStop(1, "#E3C9A0");
+  ctx.fillStyle = disc;
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.fill();
+  // A few faint maria.
+  ctx.fillStyle = "rgba(150,120,90,0.25)";
+  for (const [dx, dy, rr] of [[-0.3, -0.1, 0.25], [0.2, 0.25, 0.18], [0.25, -0.3, 0.12]]) {
+    ctx.beginPath();
+    ctx.arc(x + dx * r, y + dy * r, rr * r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+/** Dark dunes along the bottom of the frame, two rows, the far one lighter. */
+function drawDunes(ctx: SKRSContext2D, t: number) {
+  const row = (base: number, amp: number, freq: number, phase: number, fill: string) => {
+    ctx.fillStyle = fill;
+    ctx.beginPath();
+    ctx.moveTo(0, F.h);
+    for (let x = 0; x <= F.w + 20; x += 20) ctx.lineTo(x, base - amp * (0.6 * Math.sin(x * freq + phase) + 0.4 * Math.sin(x * freq * 2.3 + phase * 1.7)));
+    ctx.lineTo(F.w, F.h);
+    ctx.closePath();
+    ctx.fill();
+  };
+  row(F.h * 0.8, 40, 0.004, 1.1 + t * 0.005, "#24170D");
+  row(F.h * 0.9, 34, 0.006, 4.2 - t * 0.004, "#120B06");
+}
+
+/**
+ * The picture as an old photograph left in the desert: drained to sepia, scratched and
+ * dusty, its edges burnt dark. Drawn over the screen box `c` (already clipped to it).
+ */
+function drawOldPhoto(ctx: SKRSContext2D, t: number, c: { x: number; y: number; w: number; h: number }) {
+  ctx.globalCompositeOperation = "saturation";
+  ctx.fillStyle = "rgba(128,128,128,0.8)";
+  ctx.fillRect(c.x, c.y, c.w, c.h);
+  ctx.globalCompositeOperation = "color";
+  ctx.fillStyle = "rgba(150,96,44,0.55)";
+  ctx.fillRect(c.x, c.y, c.w, c.h);
+  ctx.globalCompositeOperation = "source-over";
+  // Moonlight: a touch darker and cooler overall, breathing slowly as clouds pass.
+  ctx.fillStyle = `rgba(10,8,20,${0.14 + 0.06 * Math.sin(t * 0.4)})`;
+  ctx.fillRect(c.x, c.y, c.w, c.h);
+  // Scratches: a few thin lines that jump every few frames, like an old print.
+  const f = Math.floor(t * 8);
+  for (let k = 0; k < 3; k++) {
+    if (hash(f * 3 + k) > 0.55) continue;
+    const x = c.x + c.w * hash(f * 7 + k * 13);
+    ctx.fillStyle = `rgba(255,240,210,${0.08 + 0.1 * hash(f + k)})`;
+    ctx.fillRect(x, c.y, 1.5, c.h);
+  }
+  // Dust specks that stay put a while.
+  const d = Math.floor(t * 3);
+  for (let k = 0; k < 40; k++) {
+    ctx.fillStyle = hash(k + d * 31) > 0.5 ? "rgba(20,12,6,0.45)" : "rgba(255,235,200,0.25)";
+    ctx.fillRect(c.x + c.w * hash(k * 5 + d * 17), c.y + c.h * hash(k * 9 + d * 23), 2 + 3 * hash(k), 2 + 2 * hash(k + 1));
+  }
+  // Burnt edges: a ragged dark band all round, browner where it meets the picture.
+  const cx = c.x + c.w / 2;
+  const cy = c.y + c.h / 2;
+  const burn = ctx.createRadialGradient(cx, cy, Math.min(c.w, c.h) * 0.35, cx, cy, Math.max(c.w, c.h) * 0.6);
+  burn.addColorStop(0, "rgba(0,0,0,0)");
+  burn.addColorStop(0.7, "rgba(60,30,10,0.35)");
+  burn.addColorStop(1, "rgba(8,4,2,0.9)");
+  ctx.fillStyle = burn;
+  ctx.fillRect(c.x, c.y, c.w, c.h);
+}
+
+/** The ruins look's picture change: a gust of sand sweeps across, the new picture behind it. `u` 0–1. */
+function sandFront(c: { x: number; w: number }, u: number, y: number, t: number) {
+  return c.x - 200 + (c.w + 400) * u + 40 * Math.sin(y * 0.012 + t * 3) + 25 * Math.sin(y * 0.031 + 1.7);
+}
+
+/** A sandstone slab w×h at (x, y) with ragged edges, lit from the top left by the moon. */
+function drawSlab(ctx: SKRSContext2D, x: number, y: number, w: number, h: number, seed: number) {
+  const pts: Array<[number, number]> = [];
+  const jag = (k: number) => 10 * (hash(seed * 31 + k) - 0.5);
+  for (let i = 0; i <= 12; i++) pts.push([x + (w * i) / 12, y + jag(i)]);
+  for (let i = 0; i <= 6; i++) pts.push([x + w + jag(20 + i), y + (h * i) / 6]);
+  for (let i = 12; i >= 0; i--) pts.push([x + (w * i) / 12, y + h + jag(40 + i)]);
+  for (let i = 6; i >= 0; i--) pts.push([x + jag(60 + i), y + (h * i) / 6]);
+  ctx.save();
+  ctx.shadowColor = "rgba(0,0,0,0.7)";
+  ctx.shadowBlur = 50;
+  ctx.shadowOffsetY = 16;
+  const stone = ctx.createLinearGradient(x, y, x + w * 0.4, y + h);
+  stone.addColorStop(0, "#D2AE7C");
+  stone.addColorStop(0.55, "#A88458");
+  stone.addColorStop(1, "#7A5C3B");
+  ctx.fillStyle = stone;
+  ctx.beginPath();
+  pts.forEach(([px, py], i) => (i ? ctx.lineTo(px, py) : ctx.moveTo(px, py)));
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+  // Grain of the stone and a few cracks.
+  ctx.save();
+  ctx.clip();
+  for (let k = 0; k < 260; k++) {
+    ctx.fillStyle = hash(k + seed) > 0.5 ? "rgba(255,230,190,0.08)" : "rgba(30,18,8,0.12)";
+    ctx.fillRect(x + w * hash(k * 3 + 7), y + h * hash(k * 5 + 11), 3, 3);
+  }
+  ctx.strokeStyle = "rgba(30,18,8,0.45)";
+  ctx.lineWidth = 2;
+  for (let k = 0; k < 3; k++) {
+    let cx = x + w * (0.15 + 0.35 * k + 0.1 * hash(seed + k));
+    let cy = y;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    for (let s = 0; s < 5; s++) {
+      cx += 24 * (hash(seed + k * 9 + s) - 0.5);
+      cy += h * 0.09;
+      ctx.lineTo(cx, cy);
+    }
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+/** Text carved into stone: a dark cut with a light lower lip. */
+function carved(ctx: SKRSContext2D, text: string, x: number, y: number, size: number, maxW: number, font = SH) {
+  ctx.save();
+  ctx.font = `${size}px ${font}`;
+  const fit = Math.min(1, maxW / ctx.measureText(text).width);
+  ctx.translate(x, y);
+  ctx.scale(fit, fit);
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillStyle = "rgba(255,226,170,0.35)";
+  ctx.fillText(text, 0, 3);
+  ctx.fillStyle = "#1E1006";
+  ctx.fillText(text, 0, 0);
+  ctx.restore();
+}
+
+// ─── The night-camera look (video 14 on) ─────────────────────────────────────
+
+/** Night vision over the box (already clipped to it): grey, then green, scanlines, a rolling bar, a round scope vignette. */
+function drawNightVision(ctx: SKRSContext2D, t: number, c: { x: number; y: number; w: number; h: number }) {
+  ctx.globalCompositeOperation = "saturation";
+  ctx.fillStyle = "rgb(128,128,128)";
+  ctx.fillRect(c.x, c.y, c.w, c.h);
+  ctx.globalCompositeOperation = "multiply";
+  ctx.fillStyle = "rgb(120,255,110)";
+  ctx.fillRect(c.x, c.y, c.w, c.h);
+  ctx.globalCompositeOperation = "screen";
+  ctx.fillStyle = "rgba(20,60,15,0.35)";
+  ctx.fillRect(c.x, c.y, c.w, c.h);
+  ctx.globalCompositeOperation = "source-over";
+  // Scanlines.
+  ctx.fillStyle = "rgba(0,0,0,0.22)";
+  for (let y = c.y; y < c.y + c.h; y += 4) ctx.fillRect(c.x, y, c.w, 2);
+  // A brighter band rolling slowly down, as on an old camera screen.
+  const by = c.y + ((t * 90) % (c.h + 200)) - 100;
+  const band = ctx.createLinearGradient(0, by - 60, 0, by + 60);
+  band.addColorStop(0, "rgba(160,255,150,0)");
+  band.addColorStop(0.5, "rgba(160,255,150,0.07)");
+  band.addColorStop(1, "rgba(160,255,150,0)");
+  ctx.fillStyle = band;
+  ctx.fillRect(c.x, by - 60, c.w, 120);
+  // Green noise.
+  const f = Math.floor(t * FPS);
+  for (let k = 0; k < 700; k++) {
+    const v = hash(k * 3 + f * 1013);
+    ctx.fillStyle = v > 0.5 ? "rgba(190,255,180,0.16)" : "rgba(0,0,0,0.22)";
+    ctx.fillRect(c.x + c.w * hash(k + f * 7919), c.y + c.h * hash(k * 7 + f * 104729), 2, 2);
+  }
+  const cx = c.x + c.w / 2;
+  const cy = c.y + c.h / 2;
+  const scope = ctx.createRadialGradient(cx, cy, Math.min(c.w, c.h) * 0.38, cx, cy, Math.max(c.w, c.h) * 0.62);
+  scope.addColorStop(0, "rgba(0,0,0,0)");
+  scope.addColorStop(1, "rgba(0,0,0,0.78)");
+  ctx.fillStyle = scope;
+  ctx.fillRect(c.x, c.y, c.w, c.h);
+}
+
+/** Static: grey snow with a few torn bright lines, `alpha` strong. */
+function drawStatic(ctx: SKRSContext2D, t: number, c: { x: number; y: number; w: number; h: number }, alpha: number) {
+  if (alpha <= 0) return;
+  const f = Math.floor(t * FPS);
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.fillStyle = "#0a0f0a";
+  ctx.fillRect(c.x, c.y, c.w, c.h);
+  const cell = 6;
+  for (let k = 0; k < 2600; k++) {
+    const v = Math.floor(hash(k * 11 + f * 977) * 230);
+    ctx.fillStyle = `rgb(${v},${Math.min(255, v + 18)},${v})`;
+    ctx.fillRect(c.x + Math.floor((c.w / cell) * hash(k + f * 131)) * cell, c.y + Math.floor((c.h / cell) * hash(k * 3 + f * 613)) * cell, cell, cell);
+  }
+  for (let k = 0; k < 5; k++) {
+    ctx.fillStyle = `rgba(220,255,210,${0.15 + 0.3 * hash(f + k * 5)})`;
+    ctx.fillRect(c.x, c.y + c.h * hash(f * 13 + k), c.w, 2 + 6 * hash(f + k));
+  }
+  ctx.restore();
+}
+
+/** The camera's screen text over box `c`: blinking REC, camera number, battery, running time, focus corners. */
+function drawCamOsd(ctx: SKRSContext2D, t: number, c: { x: number; y: number; w: number; h: number }, camNo: number) {
+  const pad = F.h > F.w ? 34 : 44;
+  // In a Short the chapter badge sits at the screen's top left, so the REC row goes under it.
+  const top = c.y + pad + (F.h > F.w && c.h > 1000 ? 96 : 0);
+  ctx.save();
+  ctx.font = `${F.h > F.w ? 30 : 34}px ${TB}`;
+  ctx.textBaseline = "middle";
+  // REC, its dot blinking once a second.
+  if (Math.floor(t * 1.6) % 2 === 0) {
+    ctx.fillStyle = CORAL;
+    ctx.beginPath();
+    ctx.arc(c.x + pad + 12, top + 14, 12, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.fillStyle = "rgba(220,255,210,0.9)";
+  ctx.textAlign = "left";
+  ctx.fillText("REC", c.x + pad + 34, top + 16);
+  ctx.textAlign = "right";
+  ctx.fillText(`CAM 0${camNo}`, c.x + c.w - pad, top + 16);
+  // The battery, low.
+  const bx = c.x + c.w - pad - 64;
+  const byy = c.y + c.h - pad - 28;
+  ctx.strokeStyle = "rgba(220,255,210,0.9)";
+  ctx.lineWidth = 3;
+  ctx.strokeRect(bx, byy, 56, 26);
+  ctx.fillStyle = "rgba(220,255,210,0.9)";
+  ctx.fillRect(bx + 56, byy + 8, 5, 10);
+  ctx.fillStyle = Math.floor(t * 2) % 2 ? CORAL : "rgba(220,255,210,0.9)";
+  ctx.fillRect(bx + 4, byy + 4, 12, 18);
+  // Running time, as the camera counts it.
+  const s = Math.floor(t);
+  const time = `${String(Math.floor(s / 3600)).padStart(2, "0")}:${String(Math.floor(s / 60) % 60).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
+  ctx.textAlign = "left";
+  ctx.fillStyle = "rgba(220,255,210,0.9)";
+  ctx.fillText(`NIGHT  ${time}`, c.x + pad, c.y + c.h - pad - 14);
+  // Focus corners, closing in a little and back.
+  const m = 140 + 8 * Math.sin(t * 1.3);
+  const L = 46;
+  ctx.strokeStyle = "rgba(220,255,210,0.55)";
+  ctx.lineWidth = 3;
+  const cx = c.x + c.w / 2;
+  const cy = c.y + c.h / 2;
+  const hw = Math.min(c.w * 0.3, m * 2.2);
+  const hh = Math.min(c.h * 0.3, m * 1.3);
+  for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+    ctx.beginPath();
+    ctx.moveTo(cx + sx * hw, cy + sy * hh - sy * L);
+    ctx.lineTo(cx + sx * hw, cy + sy * hh);
+    ctx.lineTo(cx + sx * hw - sx * L, cy + sy * hh);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
 /** The paper look's page colour. */
 const PAPER_BG = "#F4ECDB";
 
@@ -1612,6 +1976,35 @@ function drawPulseBackdrop(ctx: SKRSContext2D, t: number) {
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, F.w, F.h);
   };
+  if (RUINS) {
+    // A desert night: deep indigo sky fading to dust brown, stars, a pale moon, dark dunes, sand blowing across.
+    const sky = ctx.createLinearGradient(0, 0, 0, F.h);
+    sky.addColorStop(0, "#070814");
+    sky.addColorStop(0.6, "#1A1220");
+    sky.addColorStop(1, "#2A1A10");
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, F.w, F.h);
+    for (let k = 0; k < 120; k++) {
+      const tw = 0.4 + 0.6 * (0.5 + 0.5 * Math.sin(t * (0.6 + hash(k + 900) * 1.8) + k));
+      ctx.fillStyle = `rgba(255,240,220,${(0.15 + 0.45 * hash(k + 1700)) * tw})`;
+      ctx.fillRect(hash(k) * F.w, hash(k + 500) * F.h * 0.7, 2, 2);
+    }
+    const tall = F.h > F.w;
+    drawFullMoon(ctx, tall ? F.w - 150 : F.w - 430, tall ? 110 : 50, tall ? 46 : 36);
+    glow(F.w * 0.2, F.h * 1.0, F.w * 0.6, `rgba(${HOTRGB},0.08)`);
+    drawDunes(ctx, t);
+    drawSand(ctx, t, { x: 0, y: F.h * 0.35, w: F.w, h: F.h * 0.65 }, 140, 0.8);
+    return;
+  }
+  if (CAM) {
+    // The camera's black, faint scanlines and a dim green edge glow.
+    ctx.fillStyle = P_BG;
+    ctx.fillRect(0, 0, F.w, F.h);
+    glow(F.w * 0.5, F.h * 0.5, Math.max(F.w, F.h) * 0.7, `rgba(${ACCRGB},0.05)`);
+    ctx.fillStyle = "rgba(134,255,115,0.035)";
+    for (let y = 0; y < F.h; y += 6) ctx.fillRect(0, y, F.w, 2);
+    return;
+  }
   if (HORROR) {
     // Near-black, a sick green glow low down, an ember red far off, fog and ghost lights in the margins.
     ctx.fillStyle = P_BG;
@@ -2845,7 +3238,11 @@ export async function framePainter(b: Built, height: number, frame: Frame = WIDE
   NIGHT = b.video.look === "night";
   PAPER = b.video.look === "paper";
   FROST = b.video.look === "frost";
-  HORROR = b.video.look === "horror";
+  RUINS = b.video.look === "ruins";
+  CAM = b.video.look === "nightcam";
+  // The ruins and night-camera looks are horror looks too (sounds, grain, flicker), each with its own drawing.
+  HORROR = b.video.look === "horror" || RUINS || CAM;
+  CALM = !!b.video.calmHost;
   PULSE = b.video.look === "pulse" || FEED || NIGHT || PAPER || FROST || HORROR;
   usePalette(b.video.look);
   CLEAN = !!b.video.clean || STORY || PULSE;
@@ -2860,8 +3257,9 @@ export async function framePainter(b: Built, height: number, frame: Frame = WIDE
   const talk = talkEnvelope(voiceWav, FPS, b.duration);
   const CHAPTER_GAP = b.video.chapterGap ?? CHAPTER_GAP_DEFAULT;
   // A countdown shows each chapter by its rank: the last chapter is number 1.
-  const chapterCount = b.lines.filter((l) => l.chapter).length;
-  const rankOf = (no: number) => (b.video.countdown ? chapterCount - no + 1 : no);
+  // The goodbye chapter is not a place in the countdown; a Short is told where its full video's countdown starts (`countFrom`).
+  const chapterCount = b.video.countFrom ?? b.lines.filter((l) => l.chapter && l.chapter !== "டாட்டா!").length;
+  const rankOf = (no: number) => (b.video.countdown ? Math.max(0, chapterCount - no + 1) : no);
 
   // Stretches of the same picture; a line with several pictures shares its time among them.
   const shows: Array<{ key: string; at: number }> = [];
@@ -2962,6 +3360,25 @@ export async function framePainter(b: Built, height: number, frame: Frame = WIDE
         };
         if (si > 0 && u < 0.5) flip(si - 1, 1 - easeInOut(u * 2));
         else flip(si, si > 0 ? easeOut((u - 0.5) * 2) : 1);
+      } else if (RUINS) {
+        // A gust of sand sweeps across left to right; behind its wavy front, the new picture.
+        if (u < 1) {
+          drawPulsePicture(ctx, pictures[stretches[si - 1].key], stretches[si - 1].key, prog(stretches[si - 1]), si - 1, 0);
+          ctx.save();
+          ctx.beginPath();
+          ctx.moveTo(c.x - 300, c.y);
+          for (let y = c.y; y <= c.y + c.h; y += 20) ctx.lineTo(sandFront(c, u, y, t), y);
+          ctx.lineTo(c.x - 300, c.y + c.h);
+          ctx.closePath();
+          ctx.clip();
+          drawPulsePicture(ctx, pictures[st.key], st.key, prog(st), si, 0);
+          ctx.restore();
+        } else drawPulsePicture(ctx, pictures[st.key], st.key, prog(st), si, 0);
+      } else if (CAM) {
+        // The signal breaks up: the old picture tears sideways, static, then the new one steadies.
+        const k = u < 0.5 ? si - 1 : si;
+        const tear = u < 1 ? 60 * Math.sin(Math.PI * u) * (hash(Math.floor(t * FPS)) - 0.5) : 0;
+        drawPulsePicture(ctx, pictures[stretches[k].key], stretches[k].key, prog(stretches[k]), k, tear);
       } else if (HORROR) {
         // A failing bulb: the light stutters off and on, the old picture flashing back once, then the new one fades up out of the dark.
         if (u < 1) {
@@ -3011,7 +3428,25 @@ export async function framePainter(b: Built, height: number, frame: Frame = WIDE
       ctx.roundRect(c.x, c.y, c.w, c.h, c.r);
       ctx.clip();
       // The seam of a slide: a teal bar (a lime one across, in the feed).
-      if (HORROR) {
+      if (RUINS) {
+        drawOldPhoto(ctx, t, c);
+        // The blowing sand at the front of a picture change, thick and bright.
+        if (u < 1) {
+          for (let k = 0; k < 260; k++) {
+            const y = c.y + c.h * hash(k + 4100);
+            const x = sandFront(c, u, y, t) - 160 * hash(k + 4200) ** 2;
+            ctx.fillStyle = `rgba(${ACCRGB},${0.25 + 0.5 * hash(k + 4300)})`;
+            ctx.fillRect(x, y, 6 + 26 * hash(k + 4400), 2);
+          }
+        }
+        drawSand(ctx, t, c, 60, 0.6);
+      } else if (CAM) {
+        drawNightVision(ctx, t, c);
+        if (u < 1) drawStatic(ctx, t, c, Math.sin(Math.PI * u) * 0.95);
+        // Now and then the signal drops for a frame or two.
+        const drop = bulbDip(t);
+        if (drop) drawStatic(ctx, t, c, drop * 0.5);
+      } else if (HORROR) {
         // Drained of colour and pushed green, the light breathing like a candle and now and then dipping.
         ctx.globalCompositeOperation = "saturation";
         ctx.fillStyle = "rgba(128,128,128,0.45)";
@@ -3050,7 +3485,7 @@ export async function framePainter(b: Built, height: number, frame: Frame = WIDE
       ctx.fillRect(c.x, c.y, c.w, c.h);
       // Frost: looking out through a cold window, ice feathering in from its corners.
       if (FROST) drawFrost(ctx, t, 0.75);
-      if (HORROR) {
+      if (HORROR && !RUINS && !CAM) {
         // Fog drifting across the picture, a few ghost lights in it, and a heavy vignette closing in.
         drawFog(ctx, t, c, 1);
         drawGhostLights(ctx, t, c, 3, 0.7);
@@ -3101,6 +3536,11 @@ export async function framePainter(b: Built, height: number, frame: Frame = WIDE
       ctx.beginPath();
       ctx.roundRect(c.x, c.y, c.w, c.h, c.r);
       ctx.stroke();
+      // The night camera's screen text, its camera number the place's rank.
+      if (CAM) {
+        const chNow = chapterOf(t);
+        drawCamOsd(ctx, t, c, chNow ? rankOf(chNow.no) : 0);
+      }
       }
     } else {
       drawPicture(ctx, pictures[st.key], st.key, prog(st), si);
@@ -3239,6 +3679,84 @@ export async function framePainter(b: Built, height: number, frame: Frame = WIDE
       ctx.font = `34px ${TB}`;
       ctx.fillText(ch.name, tw + 22, 31);
       ctx.restore();
+    } else if (ch && RUINS && cardT < CHAPTER_GAP + 0.4) {
+      // Darkness and blowing sand; a sandstone slab rises out of the dunes with the chapter carved in it, then sinks back as sand pours off.
+      const fall = clamp01(cardT / 0.3);
+      const outU = easeInOut(clamp01((cardT - CHAPTER_GAP) / 0.4));
+      ctx.save();
+      ctx.globalAlpha = fall * (1 - outU);
+      ctx.fillStyle = "rgba(6,4,3,0.88)";
+      ctx.fillRect(0, 0, F.w, F.h);
+      drawSand(ctx, t, { x: 0, y: 0, w: F.w, h: F.h }, 160, 1);
+      ctx.restore();
+      const half = Math.min(areaX, F.w - areaX) - edge();
+      ctx.font = `110px ${SH}`;
+      const nameW = ctx.measureText(ch.name).width;
+      const W = Math.min(2 * half, Math.max(720, nameW + 220));
+      const H = 340;
+      const rise2 = easeOut(clamp01(cardT / 0.7));
+      const y = F.chapterY - H / 2 + (F.h - F.chapterY + H) * (1 - rise2) + (F.h - F.chapterY + H) * outU * 0.6;
+      const x = areaX - W / 2;
+      ctx.save();
+      ctx.globalAlpha = 1 - outU;
+      drawSlab(ctx, x, y, W, H, ch.no * 17);
+      carved(ctx, b.video.countdown ? `நம்பர் ${rankOf(ch.no)}` : `அத்தியாயம் ${num}`, areaX, y + 88, 48, W - 120, TB);
+      carved(ctx, ch.name, areaX, y + 210, 110, W - 120);
+      ctx.restore();
+      // Sand trickling off the top edge as it rises, and pouring as it sinks.
+      const pour = (1 - rise2) * 0.6 + outU + (cardT < 0.9 ? 0.4 : 0.1);
+      ctx.fillStyle = `rgba(${ACCRGB},0.55)`;
+      for (let k = 0; k < 80; k++) {
+        const sx = x + W * hash(k + 5100);
+        const drop = ((t * (180 + 120 * hash(k + 5200)) + hash(k + 5300) * 300) % 300) * pour;
+        ctx.fillRect(sx, y + drop, 2, 4 + 6 * hash(k));
+      }
+    } else if (ch && CAM && cardT < CHAPTER_GAP + 0.4) {
+      // The feed cuts to static, then a camera screen: the countdown number huge in green, splitting red and cyan as it glitches, the place under it.
+      const outU = clamp01((cardT - CHAPTER_GAP) / 0.4);
+      const full = { x: 0, y: 0, w: F.w, h: F.h };
+      ctx.save();
+      ctx.globalAlpha = 1 - outU;
+      ctx.fillStyle = "#010301";
+      ctx.fillRect(0, 0, F.w, F.h);
+      ctx.fillStyle = "rgba(134,255,115,0.05)";
+      for (let y = 0; y < F.h; y += 4) ctx.fillRect(0, y, F.w, 2);
+      ctx.restore();
+      const rank = b.video.countdown ? rankOf(ch.no) : ch.no;
+      const glitch = cardT < 0.5 || (cardT > 1.2 && cardT < 1.3) || outU > 0;
+      const jx = glitch ? 26 * (hash(Math.floor(t * FPS) + 3) - 0.5) : 0;
+      const vis = rise(cardT, 0.3, 0.3) * (1 - outU);
+      ctx.save();
+      ctx.globalAlpha = vis;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.font = `360px ${TB}`;
+      const big = b.video.countdown ? (rank > 0 ? `#${rank}` : "END") : String(rank).padStart(2, "0");
+      const by = F.chapterY - 140;
+      // The colour split: red and cyan ghosts either side of the green.
+      const split = glitch ? 14 : 4;
+      ctx.globalAlpha = vis * 0.7;
+      ctx.fillStyle = "rgb(255,40,60)";
+      ctx.fillText(big, areaX + jx - split, by);
+      ctx.fillStyle = "rgb(40,220,255)";
+      ctx.fillText(big, areaX + jx + split, by);
+      ctx.globalAlpha = vis;
+      ctx.shadowColor = `rgba(${ACCRGB},0.7)`;
+      ctx.shadowBlur = 40;
+      ctx.fillStyle = TEAL;
+      ctx.fillText(big, areaX + jx, by);
+      ctx.shadowBlur = 0;
+      ctx.font = `44px ${TB}`;
+      ctx.fillStyle = "rgba(220,255,210,0.85)";
+      ctx.fillText(b.video.countdown ? (rank > 0 ? `நம்பர் ${rank}` : "முடிவு") : `அத்தியாயம் ${num}`, areaX, F.chapterY + 80);
+      ctx.restore();
+      ctx.save();
+      ctx.globalAlpha = rise(cardT, 0.55, 0.4) * (1 - outU);
+      fitText(ctx, ch.name, areaX + jx * 0.5, F.chapterY + 190, 108, Math.min(1300, 2 * (Math.min(areaX, F.w - areaX) - edge())), SNOW, TB);
+      ctx.restore();
+      drawCamOsd(ctx, t, { x: 40, y: 40, w: F.w - 80, h: F.h - 80 }, rank);
+      // Static over the cut in and the cut out.
+      drawStatic(ctx, t, full, Math.max(1 - clamp01(cardT / 0.35), outU > 0 ? Math.sin(Math.PI * outU) : 0));
     } else if (ch && HORROR && cardT < CHAPTER_GAP + 0.4) {
       // Darkness falls over everything; a ghost flame flares up and lights the chapter's name, then blows out in a wisp of smoke.
       const fall = clamp01(cardT / 0.3);
@@ -3608,7 +4126,12 @@ export async function framePainter(b: Built, height: number, frame: Frame = WIDE
     }
 
     const acting = b.lines.find((l) => l.action && t >= l.start && t < l.end + 0.35);
-    drawHost(ctx, host, t, talk[f] ?? 0, mode, f, acting ? { action: acting.action!, la: t - acting.start, dur: acting.end - acting.start } : null);
+    // In the ruins and night-camera looks the chapter card's darkness takes the host too, so he never crosses its words while he moves.
+    const hideHost = (RUINS || CAM) && ch && cardT < CHAPTER_GAP + 0.4 ? clamp01(cardT / 0.3) * (1 - clamp01((cardT - CHAPTER_GAP) / 0.4)) : 0;
+    ctx.save();
+    ctx.globalAlpha = 1 - hideHost;
+    if (hideHost < 0.99) drawHost(ctx, host, t, talk[f] ?? 0, mode, f, acting ? { action: acting.action!, la: t - acting.start, dur: acting.end - acting.start } : null);
+    ctx.restore();
 
     for (const l of b.lines) {
       if (l.fx === "confetti") drawConfetti(ctx, l.n, t - l.start);
@@ -3721,7 +4244,7 @@ export async function renderExplainer(b: Built, outPath: string, workDir: string
   const musicPath = join(workDir, "music.wav");
   const sfxPath = join(workDir, "sfx.wav");
   await writeFile(voicePath, voiceWav);
-  const bed = { pulse: pulseMusic, lofi: lofiMusic, night: nightMusic, bright: brightMusic, voyage: voyageMusic, horror: horrorMusic, calm: calmMusic }[b.video.music ?? "calm"];
+  const bed = { pulse: pulseMusic, lofi: lofiMusic, night: nightMusic, bright: brightMusic, voyage: voyageMusic, horror: horrorMusic, ruins: ruinsMusic, nightcam: nightcamMusic, calm: calmMusic }[b.video.music ?? "calm"];
   await writeFile(musicPath, bed(b.duration + 0.5, musicSeed));
   await writeFile(sfxPath, sfxTrack(b.duration + 0.5, b.sfx));
 
@@ -3737,7 +4260,7 @@ export async function renderExplainer(b: Built, outPath: string, workDir: string
             "-f", "rawvideo", "-pix_fmt", "rgba", "-s", `${width}x${height}`, "-r", String(FPS), "-i", "pipe:0",
             "-an", "-c:v", "libx264", "-preset", "medium", "-crf", "18", "-pix_fmt", "yuv420p", "-profile:v", "high",
             // Fewer threads and a shorter lookahead: far less memory at 1440p (this PC runs out — "malloc of …" from x264).
-            "-threads", "3", "-rc-lookahead", "20",
+            "-threads", "2", "-rc-lookahead", "10",
             part,
           ],
           async (write) => {
@@ -3749,9 +4272,9 @@ export async function renderExplainer(b: Built, outPath: string, workDir: string
         );
         break;
       } catch (error) {
-        if (attempt >= 5) throw error;
-        // Give the memory a moment to free up before trying again.
-        await new Promise((r) => setTimeout(r, 15_000));
+        if (attempt >= 12) throw error;
+        // Give the memory a moment to free up before trying again (this PC's commit charge sits near its limit).
+        await new Promise((r) => setTimeout(r, 45_000));
         console.log(`part ${i + 1} failed (${String(error).slice(0, 80)}), making it again`);
       }
     }

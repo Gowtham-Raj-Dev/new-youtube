@@ -35,7 +35,9 @@ function buildPart(v: ExVideo, lines: ExLine[], no: number, count: number): Buil
   // After the first part the host starts in the corner (sliding there from big as the chapter card shows).
   const own = lines.map((l, i) => (i === 0 && no > 1 && !l.host ? { ...l, host: "corner" as const } : l));
   const voices = voicePieces(v);
-  const b = build({ ...v, lines: own }, voices);
+  // A countdown Short shows its place's number as in the full video (part 1 = the first number).
+  const countFrom = v.countdown ? v.lines.filter((l) => l.chapter && l.chapter !== "டாட்டா!").length : undefined;
+  const b = build({ ...v, lines: own, countFrom }, voices);
   // Chapter numbers as in the full video.
   for (const l of b.lines) if (l.chapterNo) l.chapterNo = no;
   // The end card, spoken by the host: what the next part is about, the full video is on the channel, subscribe.
@@ -51,7 +53,7 @@ function buildPart(v: ExVideo, lines: ExLine[], no: number, count: number): Buil
     action: "point-down",
     // Clean look: plain text, no cursor clicking buttons, no emoji.
     overlay: v.clean
-      ? { kind: "title", text: no < count ? `அடுத்து: பாகம் ${no + 1}` : "முழு வீடியோ Channel-ல!", small: "SUBSCRIBE பண்ணுங்க" }
+      ? { kind: "title", text: no < count ? (countFrom ? `அடுத்து: நம்பர் ${countFrom - no}` : `அடுத்து: பாகம் ${no + 1}`) : "முழு வீடியோ Channel-ல!", small: "SUBSCRIBE பண்ணுங்க" }
       : { kind: "cta", buttons: ["subscribe", "bell"], text: no < count ? `அடுத்து: பாகம் ${no + 1} 👉` : "முழு வீடியோ 👉 Channel-ல!" },
     start,
     end: start + length,
@@ -79,7 +81,8 @@ async function main() {
   // An alcohol video (one with a warning card) carries the health warning on every Short, not only the first.
   // Only an alcohol warning counts (video 12 has a "don't play with marsh gas" warning card, which is not about alcohol).
   const note = v.lines.some((l) => l.overlay?.kind === "warning" && l.overlay.text.includes("மது")) ? "மது அருந்துதல் உடல் நலத்துக்கு கேடு" : undefined;
-  const frame = { ...TALL, tag: `${v.shortTag ?? v.title} · பாகம் ${no}/${all.length}`, note };
+  // A countdown Short is labelled by its place's number (part 1 of a Top 5 = number 5).
+  const frame = { ...TALL, tag: v.countdown ? `${v.shortTag ?? v.title} · நம்பர் ${all.length - no + 1}` : `${v.shortTag ?? v.title} · பாகம் ${no}/${all.length}`, note };
   // Without the characters Windows file names can't have (a chapter like "இந்தியாவுக்கு என்ன?").
   const name = `${String(no).padStart(2, "0")} ${lines.find((l) => l.chapter)?.chapter ?? v.title}`.replace(/[?<>:"/\\|*]/g, "").trim();
   console.log(`${name} · ${b.duration.toFixed(1)} s`);

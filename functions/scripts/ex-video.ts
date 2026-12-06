@@ -153,7 +153,8 @@ async function main() {
     const file = join(videoDir(v), name);
     const started = Date.now();
     // A Short renders 1080×1920 (test 540×960).
-    const height = v.tall ? (quick ? 960 : 1920) : quick ? 720 : 1440;
+    // EX_HEIGHT=1080 when the PC is short of memory (1440p frames need twice as much).
+    const height = Number(process.env.EX_HEIGHT) || (v.tall ? (quick ? 960 : 1920) : quick ? 720 : 1440);
     await renderExplainer(b, file, work, height, sample && { from: sample[0], to: sample[1] }, v.tall ? TALL : WIDE);
     console.log(`→ ${file} in ${((Date.now() - started) / 60000).toFixed(1)} min`);
   } finally {
