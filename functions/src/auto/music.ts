@@ -902,6 +902,128 @@ export function nightcamMusic(seconds: number, seed: number): Buffer {
   return stereoWav(roomL, roomR);
 }
 
+/**
+ * The studio look's bed (video 15 on, YouTube for beginners): a bright, hopeful creator beat.
+ * C → G → Am → F at 112 BPM: a soft four-on-the-floor kick, claps on 2 and 4, an off-beat
+ * open hat, a pad that pumps with the kick, a round bass, and a marimba-like hook (FM, quick
+ * decay) playing a two-bar figure that answers itself. Two bars of pad alone to start, every
+ * eighth bar drops the drums and lifts into the next with a short noise riser. All synthesised.
+ */
+export function studioMusic(seconds: number, seed: number): Buffer {
+  const beat = 60 / 112;
+  const bar = beat * 4;
+  const n = Math.round(SR * seconds);
+  const wetL = new Float32Array(n);
+  const wetR = new Float32Array(n);
+  const dry = new Float32Array(n);
+  let state = (Math.abs(Math.floor(seed)) % 2147483646) + 1;
+  const rnd = () => (state = (state * 16807) % 2147483647) / 2147483647;
+  const chords = [
+    { notes: [60, 64, 67, 72], root: 36 },
+    { notes: [59, 62, 67, 71], root: 43 },
+    { notes: [57, 60, 64, 69], root: 45 },
+    { notes: [57, 60, 65, 69], root: 41 },
+  ];
+  const each = (start: number, len: number, f: (t: number, i: number) => void) => {
+    const i0 = Math.max(0, Math.round(start * SR));
+    const count = Math.min(n - i0, Math.round(len * SR));
+    for (let i = 0; i < count; i++) f(i / SR, i0 + i);
+  };
+  const kick = (at: number) =>
+    each(at, 0.3, (t, i) => {
+      const phase = 2 * Math.PI * (48 * t + (90 / 22) * (1 - Math.exp(-t * 22)));
+      dry[i] += Math.sin(phase) * Math.exp(-t * 10) * 0.5;
+    });
+  const clap = (at: number) => {
+    let last = 0;
+    each(at, 0.22, (t, i) => {
+      const noise = rnd() * 2 - 1;
+      const hp = noise - last;
+      last = noise;
+      // Three quick bursts, then the tail: a hand clap rather than a snare.
+      const burst = t < 0.03 ? (Math.floor(t / 0.01) % 2 === 0 ? 1 : 0.4) : Math.exp(-(t - 0.03) * 22);
+      const x = hp * burst * 0.11;
+      wetL[i] += x * 0.8;
+      wetR[i] += x;
+    });
+  };
+  const hat = (at: number, len: number, vel: number) => {
+    let last = 0;
+    each(at, len, (t, i) => {
+      const noise = rnd() * 2 - 1;
+      dry[i] += (noise - last) * Math.exp(-t * (len > 0.1 ? 18 : 80)) * vel;
+      last = noise;
+    });
+  };
+  const mallet = (at: number, freq: number, vel: number, pan: number) =>
+    each(at, 0.6, (t, i) => {
+      const w = 2 * Math.PI * freq * t;
+      const x = Math.sin(w + 2.2 * Math.exp(-t * 30) * Math.sin(4 * w)) * Math.min(1, t / 0.002) * Math.exp(-t * 7) * vel;
+      wetL[i] += x * (1 - pan);
+      wetR[i] += x * pan;
+    });
+  const pad = (at: number, freq: number, len: number, pump: boolean) =>
+    each(at, len, (t, i) => {
+      const beatT = t % beat;
+      const duck = pump ? 1 - 0.65 * Math.exp(-beatT * 9) : 1;
+      const env = Math.sin(Math.PI * Math.min(1, t / len)) ** 0.8 * 0.022 * duck;
+      wetL[i] += (Math.sin(2 * Math.PI * freq * 0.996 * t) + 0.3 * Math.sin(4 * Math.PI * freq * 0.996 * t)) * env;
+      wetR[i] += (Math.sin(2 * Math.PI * freq * 1.004 * t) + 0.3 * Math.sin(4 * Math.PI * freq * 1.004 * t)) * env;
+    });
+  const bass = (at: number, freq: number, len: number) =>
+    each(at, len, (t, i) => {
+      const env = Math.min(1, t / 0.008) * Math.exp(-t * 3) * (t > len - 0.04 ? Math.max(0, (len - t) / 0.04) : 1);
+      dry[i] += (Math.sin(2 * Math.PI * freq * t) + 0.25 * Math.tanh(2 * Math.sin(2 * Math.PI * freq * t))) * env * 0.16;
+    });
+  const riser = (end: number, len: number) =>
+    each(end - len, len, (t, i) => {
+      const u = t / len;
+      const x = (rnd() * 2 - 1) * u ** 2.5 * 0.05;
+      wetL[i] += x;
+      wetR[i] += x;
+    });
+  // The hook: chord tones by index (0–3, 4 = the top an octave up), eighth-note steps, -1 a rest.
+  const hookA = [2, -1, 3, 2, -1, 1, 2, -1];
+  const hookB = [4, -1, 3, -1, 2, 1, 0, -1];
+
+  const offset = Math.abs(Math.floor(seed)) % chords.length;
+  for (let b = 0; b * bar < seconds; b++) {
+    const at = b * bar;
+    const chord = chords[(b + offset) % chords.length];
+    const drums = b >= 2 && b % 8 !== 7;
+    chord.notes.forEach((m) => pad(at, midi(m), bar, drums));
+    if (b < 2) continue;
+    if (drums) {
+      for (let k = 0; k < 4; k++) {
+        kick(at + k * beat);
+        if (k === 1 || k === 3) clap(at + k * beat);
+        hat(at + k * beat + beat / 2, 0.16, 0.035);
+        hat(at + k * beat, 0.05, 0.015);
+      }
+      bass(at, midi(chord.root), beat * 0.8);
+      bass(at + beat * 1.5, midi(chord.root), beat * 0.4);
+      bass(at + beat * 2, midi(chord.root + 12), beat * 0.4);
+      bass(at + beat * 3, midi(chord.root + 7), beat * 0.8);
+    } else riser(at + bar, bar);
+    // The hook from bar 4, in its two halves; held back on a breathing bar.
+    if (b >= 4 && b % 8 !== 7) {
+      const hook = b % 2 === 0 ? hookA : hookB;
+      hook.forEach((j, k) => {
+        if (j < 0 || rnd() < 0.08) return;
+        const m = j === 4 ? chord.notes[0] + 12 : chord.notes[j];
+        mallet(at + k * beat * 0.5 + (rnd() - 0.5) * 0.008, midi(m + 12), 0.05 + rnd() * 0.012, 0.35 + rnd() * 0.3);
+      });
+    }
+  }
+  const roomL = room(wetL, 0);
+  const roomR = room(wetR, 23);
+  for (let s = 0; s < n; s++) {
+    roomL[s] += dry[s];
+    roomR[s] += dry[s];
+  }
+  return stereoWav(roomL, roomR);
+}
+
 /** 16-bit stereo WAV of the two channels, brought to a peak of 0.7, faded in and out. */
 function stereoWav(wetL: Float32Array, wetR: Float32Array): Buffer {
   const n = wetL.length;

@@ -33,11 +33,13 @@ function parts(v: ExVideo): ExLine[][] {
 
 function buildPart(v: ExVideo, lines: ExLine[], no: number, count: number): Built {
   // After the first part the host starts in the corner (sliding there from big as the chapter card shows).
-  const own = lines.map((l, i) => (i === 0 && no > 1 && !l.host ? { ...l, host: "corner" as const } : l));
+  // A hook-first Short (`shortsHookFirst`) drops the chapter card: the host is in the corner from the start and the hook line comes at once.
+  const hookFirst = !!v.shortsHookFirst && no > 1;
+  const own = lines.map((l, i) => (i === 0 && no > 1 ? (hookFirst ? { ...l, chapter: undefined, host: undefined } : l.host ? l : { ...l, host: "corner" as const }) : l));
   const voices = voicePieces(v);
   // A countdown Short shows its place's number as in the full video (part 1 = the first number).
   const countFrom = v.countdown ? v.lines.filter((l) => l.chapter && l.chapter !== "டாட்டா!").length : undefined;
-  const b = build({ ...v, lines: own, countFrom }, voices);
+  const b = build({ ...v, lines: own, countFrom, ...(hookFirst ? { hostStart: "corner" as const } : {}) }, voices);
   // Chapter numbers as in the full video.
   for (const l of b.lines) if (l.chapterNo) l.chapterNo = no;
   // The end card, spoken by the host: what the next part is about, the full video is on the channel, subscribe.

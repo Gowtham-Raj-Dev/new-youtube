@@ -3,7 +3,7 @@ import { writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { createCanvas, GlobalFonts, loadImage, type Canvas, type Image, type SKRSContext2D } from "@napi-rs/canvas";
 import { clamp01, easeInOut, easeOut, easeOutBack, INK, talkEnvelope } from "../auto/cartoon";
-import { brightMusic, calmMusic, horrorMusic, lofiMusic, nightcamMusic, nightMusic, pulseMusic, ruinsMusic, voyageMusic } from "../auto/music";
+import { brightMusic, calmMusic, horrorMusic, lofiMusic, nightcamMusic, nightMusic, pulseMusic, ruinsMusic, studioMusic, voyageMusic } from "../auto/music";
 import { loadFonts, run } from "../auto/render";
 import { sfxTrack, type SfxEvent, type SfxKind } from "../auto/sfx";
 
@@ -105,6 +105,8 @@ let HORROR = false;
 let RUINS = false;
 /** The night-camera look (video 14 on): the horror look through green night vision, REC and static. */
 let CAM = false;
+/** The studio look (video 15 on): a creator's editing room — a video player screen, timeline tracks, upload-bar chapters. */
+let STUDIO = false;
 /** The host stands still (`calmHost`). */
 let CALM = false;
 const FPS = 30;
@@ -268,9 +270,16 @@ export interface ExVideo {
    * pictures changing through a burst of static, chapters as a camera screen glitching in
    * with the big countdown number.
    */
-  look?: "story" | "pulse" | "feed" | "night" | "paper" | "frost" | "horror" | "ruins" | "nightcam";
+  /**
+   * "studio" (video 15 on, YouTube for beginners): a creator's editing room — charcoal with a
+   * play-yellow and a record-red, timeline tracks (clips, an audio waveform) scrolling under
+   * the screen and a time ruler over it, the picture a video player with its own progress bar
+   * and time, pictures changing with a shutter of stripes, each led by a yellow playhead line,
+   * and chapters as an upload card whose bar fills to 100% ("ரெடி!") with a ding.
+   */
+  look?: "story" | "pulse" | "feed" | "night" | "paper" | "frost" | "horror" | "ruins" | "nightcam" | "studio";
   /** The music bed: "calm" (default), "pulse" (a light beat), "lofi" (slow, warm keys and a lazy beat), "night" (music box over soft pads, a clock's tick), "bright" (marimba, plucked bass, shaker: light and curious), "voyage" (a lilting 6/8 sea song: celesta, squeezebox pad, frame drum), "horror" (low drone, wind, an out-of-tune music-box lullaby, string swells, a slow heartbeat), "ruins" (a desert drone, sand wind, a lonely bansuri-like flute, slow low drum) or "nightcam" (a pulsing low synth, a thin high tone, radio static, ticking). */
-  music?: "calm" | "pulse" | "lofi" | "night" | "bright" | "voyage" | "horror" | "ruins" | "nightcam";
+  music?: "calm" | "pulse" | "lofi" | "night" | "bright" | "voyage" | "horror" | "ruins" | "nightcam" | "studio";
   /** The host stands still: no jumping, no shaking, no popping bigger (the user, 2026-12-05, for horror videos). */
   calmHost?: boolean;
   /** A Short of its own (9:16, 1080×1920), not a long video cut into parts. */
@@ -283,6 +292,13 @@ export interface ExVideo {
   countFrom?: number;
   /** Seconds of chapter card before a chapter's first line (default 2.2). */
   chapterGap?: number;
+  /** Where the host stands when the video starts (default big); a hook-first Short starts him in the corner. */
+  hostStart?: "big" | "corner";
+  /**
+   * Shorts cut from this video open straight on their chapter's hook line, with no chapter card
+   * first (video 15 on: a Short has to hook in its first second; the label at the top still names the part).
+   */
+  shortsHookFirst?: boolean;
 }
 
 export interface Timed extends ExLine {
@@ -411,6 +427,8 @@ export function build(video: ExVideo, voices: Record<number, Buffer>): Built {
       chapters.push({ at: t - CG, name: line.chapter });
       // Horror: the ghost flame flares up with a deep boom.
       sfx.push({ at: t - CG + 0.05, kind: horror ? "boom" : video.countdown ? "thud" : "whoosh" });
+      // Studio: the chapter's upload bar reaches 100% with a ding.
+      if (video.look === "studio") sfx.push({ at: t - CG + STUDIO_UPLOAD_DONE, kind: "ding" });
     }
     // Without a recording yet, about 0.075 s a letter.
     const length = voices[line.n] ? voices[line.n].length / (RATE * 2) : line.tamil.length * 0.075;
@@ -1399,7 +1417,10 @@ function usePalette(look: ExVideo["look"]) {
                 : look === "nightcam"
                   ? // Camera black, night-vision green, REC red.
                     ["#020604", "#86FF73", "#FF3B3B", "2,6,4", "134,255,115", "255,59,59"]
-                  : ["#0E1117", "#2EE6C9", "#FF5A5F", "14,17,23", "46,230,201", "255,90,95"];
+                  : look === "studio"
+                    ? // Editing-room charcoal, play yellow, record red.
+                      ["#111116", "#FFD23F", "#FF3B5C", "17,17,22", "255,210,63", "255,59,92"]
+                    : ["#0E1117", "#2EE6C9", "#FF5A5F", "14,17,23", "46,230,201", "255,90,95"];
   P_BG = bg;
   TEAL = acc;
   CORAL = hot;
@@ -1945,6 +1966,152 @@ function drawCamOsd(ctx: SKRSContext2D, t: number, c: { x: number; y: number; w:
   ctx.restore();
 }
 
+/** The studio look's chapter card: when its upload bar starts filling and when it reaches 100% (s into the card). */
+const STUDIO_UPLOAD_FROM = 0.35;
+const STUDIO_UPLOAD_DONE = 1.35;
+
+/**
+ * The studio look's picture change: the screen cut into vertical stripes, each revealing the
+ * new picture in turn, left to right, alternately from the top and from the bottom.
+ * Returns each stripe's revealed rectangle and the y of its moving edge (null once done).
+ */
+function shutterRects(c: { x: number; y: number; w: number; h: number }, u: number) {
+  const N = 7;
+  const w = c.w / N;
+  const out: Array<{ x: number; y: number; w: number; h: number; front: number | null }> = [];
+  for (let i = 0; i < N; i++) {
+    const v = easeInOut(clamp01((u - i * 0.06) / 0.64));
+    const h = c.h * v;
+    const fromTop = i % 2 === 0;
+    const y = fromTop ? c.y : c.y + c.h - h;
+    out.push({ x: c.x + i * w, y, w: w + 1, h, front: v > 0 && v < 1 ? (fromTop ? c.y + h : y) : null });
+  }
+  return out;
+}
+
+/** Seconds as a player shows them, "m:ss". */
+const playerTime = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s) % 60).padStart(2, "0")}`;
+
+/**
+ * The studio look's backdrop: editing-room charcoal with a red and a yellow glow drifting, a
+ * time ruler along the top and timeline tracks (two rows of clips and an audio waveform)
+ * scrolling slowly along the bottom, all faint so they never fight the picture or the text.
+ */
+function drawStudioBackdrop(ctx: SKRSContext2D, t: number) {
+  const bg = ctx.createLinearGradient(0, 0, 0, F.h);
+  bg.addColorStop(0, "#15151C");
+  bg.addColorStop(1, "#0A0A0E");
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, F.w, F.h);
+  const glow = (x: number, y: number, r: number, colour: string) => {
+    const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+    g.addColorStop(0, colour);
+    g.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, F.w, F.h);
+  };
+  glow(F.w * (0.12 + 0.05 * Math.sin(t * 0.11)), F.h * 0.08, F.w * 0.5, `rgba(${HOTRGB},0.14)`);
+  glow(F.w * (0.88 + 0.04 * Math.cos(t * 0.09)), F.h * 0.95, F.w * 0.5, `rgba(${ACCRGB},0.1)`);
+  // A faint dot grid, like an editor's canvas.
+  ctx.fillStyle = "rgba(255,255,255,0.035)";
+  for (let y = 24; y < F.h; y += 48) for (let x = 24; x < F.w; x += 48) ctx.fillRect(x, y, 2, 2);
+  // The time ruler along the top: ticks every 24 px, longer every fifth, scrolling left.
+  const shift = (t * 30) % 120;
+  ctx.fillStyle = "rgba(255,255,255,0.09)";
+  for (let k = -1; k * 24 - shift < F.w; k++) {
+    const x = k * 24 - shift;
+    const long = k % 5 === 0;
+    ctx.fillRect(x, 0, 2, long ? 22 : 11);
+  }
+  // The tracks along the bottom.
+  const tall = F.h > F.w;
+  const rowH = tall ? 40 : 34;
+  const base = F.h - (tall ? 150 : 128);
+  const colours = [ACCRGB, HOTRGB, "140,108,255"];
+  for (let r = 0; r < 3; r++) {
+    const y = base + r * (rowH + 8);
+    const speed = 22 + r * 9;
+    // One stretch of 16 clips repeats along the row.
+    const widths = Array.from({ length: 16 }, (_, k) => 110 + 300 * hash(k * 13 + r * 101));
+    const P = widths.reduce((a, b2) => a + b2 + 12, 0);
+    let x = -((t * speed) % P);
+    for (let k = 0; x < F.w; k++) {
+      const w = widths[k % 16];
+      if (x + w > 0) {
+        if (r === 2) {
+          // The audio track: a waveform of thin bars.
+          ctx.fillStyle = `rgba(${ACCRGB},0.12)`;
+          for (let bx = 4; bx < w - 4; bx += 7) {
+            const a = 0.25 + 0.75 * hash(Math.floor((x + bx + t * speed) / 7) + k * 31) * (0.6 + 0.4 * Math.sin(bx * 0.05 + k));
+            const bh = (rowH - 6) * a;
+            ctx.fillRect(x + bx, y + (rowH - bh) / 2, 3, bh);
+          }
+        } else {
+          ctx.fillStyle = `rgba(${colours[(k + r) % 3]},0.11)`;
+          ctx.beginPath();
+          ctx.roundRect(x, y, w, rowH, 8);
+          ctx.fill();
+          ctx.fillStyle = `rgba(${colours[(k + r) % 3]},0.16)`;
+          ctx.fillRect(x + 8, y + 6, Math.min(70, w - 16), 5);
+        }
+      }
+      x += w + 12;
+    }
+  }
+}
+
+/** The studio look's player chrome on the screen `c`: the stretch's progress bar with a playhead, and (wide only) the time. */
+function drawPlayerChrome(ctx: SKRSContext2D, c: { x: number; y: number; w: number; h: number }, done: number, t: number, total: number) {
+  const x0 = c.x + 30;
+  const x1 = c.x + c.w - 30;
+  const y = c.y + c.h - 16;
+  ctx.save();
+  ctx.fillStyle = "rgba(255,255,255,0.22)";
+  ctx.beginPath();
+  ctx.roundRect(x0, y - 3, x1 - x0, 6, 3);
+  ctx.fill();
+  const px = x0 + (x1 - x0) * clamp01(done);
+  ctx.fillStyle = CORAL;
+  ctx.beginPath();
+  ctx.roundRect(x0, y - 3, Math.max(0, px - x0), 6, 3);
+  ctx.fill();
+  ctx.fillStyle = "#FFFFFF";
+  ctx.beginPath();
+  ctx.arc(px, y, 9, 0, Math.PI * 2);
+  ctx.fill();
+  if (F.w > F.h) {
+    // The time at the top right, as a player shows it.
+    ctx.font = `30px ${TB}`;
+    const text = `${playerTime(t)} / ${playerTime(total)}`;
+    const w = ctx.measureText(text).width + 36;
+    chip(ctx, c.x + c.w - 26 - w, c.y + 24, w, 50, 25, shade(0.72), false);
+    ctx.fillStyle = "rgba(255,255,255,0.9)";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(text, c.x + c.w - 26 - w / 2, c.y + 51);
+  }
+  ctx.restore();
+}
+
+/** The studio look's play button: a yellow disc with a dark triangle. */
+function drawPlayDisc(ctx: SKRSContext2D, x: number, y: number, r: number) {
+  ctx.save();
+  ctx.shadowColor = `rgba(${ACCRGB},0.5)`;
+  ctx.shadowBlur = 30;
+  ctx.fillStyle = TEAL;
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+  ctx.fillStyle = P_BG;
+  ctx.beginPath();
+  ctx.moveTo(x - r * 0.3, y - r * 0.42);
+  ctx.lineTo(x + r * 0.48, y);
+  ctx.lineTo(x - r * 0.3, y + r * 0.42);
+  ctx.closePath();
+  ctx.fill();
+}
+
 /** The paper look's page colour. */
 const PAPER_BG = "#F4ECDB";
 
@@ -1976,6 +2143,10 @@ function drawPulseBackdrop(ctx: SKRSContext2D, t: number) {
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, F.w, F.h);
   };
+  if (STUDIO) {
+    drawStudioBackdrop(ctx, t);
+    return;
+  }
   if (RUINS) {
     // A desert night: deep indigo sky fading to dust brown, stars, a pale moon, dark dunes, sand blowing across.
     const sky = ctx.createLinearGradient(0, 0, 0, F.h);
@@ -3243,7 +3414,8 @@ export async function framePainter(b: Built, height: number, frame: Frame = WIDE
   // The ruins and night-camera looks are horror looks too (sounds, grain, flicker), each with its own drawing.
   HORROR = b.video.look === "horror" || RUINS || CAM;
   CALM = !!b.video.calmHost;
-  PULSE = b.video.look === "pulse" || FEED || NIGHT || PAPER || FROST || HORROR;
+  STUDIO = b.video.look === "studio";
+  PULSE = b.video.look === "pulse" || FEED || NIGHT || PAPER || FROST || HORROR || STUDIO;
   usePalette(b.video.look);
   CLEAN = !!b.video.clean || STORY || PULSE;
   loadTamilFonts();
@@ -3280,7 +3452,7 @@ export async function framePainter(b: Built, height: number, frame: Frame = WIDE
   // On a chapter's first line he moves while its card is up, so he never walks across the line's text.
   for (const l of b.lines) if (l.host) moves.push({ at: l.chapter ? l.start - CHAPTER_GAP + 0.3 : l.start, to: l.host === "big" ? 0 : 1 });
   const hostMode = (t: number) => {
-    let mode = 0;
+    let mode = b.video.hostStart === "corner" ? 1 : 0;
     for (const m of moves) {
       if (t < m.at) break;
       mode = mode + (m.to - mode) * clamp01((t - m.at) / 0.9);
@@ -3360,6 +3532,17 @@ export async function framePainter(b: Built, height: number, frame: Frame = WIDE
         };
         if (si > 0 && u < 0.5) flip(si - 1, 1 - easeInOut(u * 2));
         else flip(si, si > 0 ? easeOut((u - 0.5) * 2) : 1);
+      } else if (STUDIO) {
+        // A shutter: stripe by stripe, left to right, the new picture is revealed over the old.
+        if (u < 1) {
+          drawPulsePicture(ctx, pictures[stretches[si - 1].key], stretches[si - 1].key, prog(stretches[si - 1]), si - 1, 0);
+          ctx.save();
+          ctx.beginPath();
+          for (const r of shutterRects(c, u)) if (r.h > 0) ctx.rect(r.x, r.y, r.w, r.h);
+          ctx.clip();
+          drawPulsePicture(ctx, pictures[st.key], st.key, prog(st), si, 0);
+          ctx.restore();
+        } else drawPulsePicture(ctx, pictures[st.key], st.key, prog(st), si, 0);
       } else if (RUINS) {
         // A gust of sand sweeps across left to right; behind its wavy front, the new picture.
         if (u < 1) {
@@ -3428,7 +3611,13 @@ export async function framePainter(b: Built, height: number, frame: Frame = WIDE
       ctx.roundRect(c.x, c.y, c.w, c.h, c.r);
       ctx.clip();
       // The seam of a slide: a teal bar (a lime one across, in the feed).
-      if (RUINS) {
+      if (STUDIO) {
+        // Each stripe's moving edge is a yellow playhead line.
+        if (u < 1) {
+          ctx.fillStyle = TEAL;
+          for (const r of shutterRects(c, u)) if (r.front !== null) ctx.fillRect(r.x, r.front - 3, r.w, 6);
+        }
+      } else if (RUINS) {
         drawOldPhoto(ctx, t, c);
         // The blowing sand at the front of a picture change, thick and bright.
         if (u < 1) {
@@ -3498,7 +3687,15 @@ export async function framePainter(b: Built, height: number, frame: Frame = WIDE
         ctx.fillRect(c.x, c.y, c.w, c.h);
       }
       ctx.restore();
-      if (HORROR) {
+      if (STUDIO) {
+        // The screen's edge: record red at the top left, fading through white to play yellow.
+        const edge = ctx.createLinearGradient(c.x, c.y, c.x + c.w, c.y + c.h);
+        edge.addColorStop(0, `rgba(${HOTRGB},0.85)`);
+        edge.addColorStop(0.5, "rgba(255,255,255,0.1)");
+        edge.addColorStop(1, `rgba(${ACCRGB},0.8)`);
+        ctx.strokeStyle = edge;
+        ctx.lineWidth = 3;
+      } else if (HORROR) {
         // The screen's edge: a faint ghost-green line, brighter at the bottom left, fading to ember at the top right.
         const edge = ctx.createLinearGradient(c.x, c.y + c.h, c.x + c.w, c.y);
         edge.addColorStop(0, `rgba(${ACCRGB},0.6)`);
@@ -3536,6 +3733,8 @@ export async function framePainter(b: Built, height: number, frame: Frame = WIDE
       ctx.beginPath();
       ctx.roundRect(c.x, c.y, c.w, c.h, c.r);
       ctx.stroke();
+      // The studio's player: this picture's progress, and the time.
+      if (STUDIO) drawPlayerChrome(ctx, c, (t - st.from) / Math.max(0.1, st.to - st.from), t, b.duration);
       // The night camera's screen text, its camera number the place's rank.
       if (CAM) {
         const chNow = chapterOf(t);
@@ -3916,6 +4115,85 @@ export async function framePainter(b: Built, height: number, frame: Frame = WIDE
       ctx.fillStyle = CORAL;
       ctx.fillRect(areaX - 240 * u, F.chapterY + 120, 480 * u, 6);
       ctx.restore();
+    } else if (ch && STUDIO && cardT < CHAPTER_GAP + 0.4) {
+      // An upload card rises over the dimmed screen: play button and chapter number, the chapter's name,
+      // and a bar filling to 100% ("ரெடி!", with a ding); then it drops away.
+      const inP = easeOutBack(clamp01(cardT / 0.5));
+      const outP = easeInOut(clamp01((cardT - CHAPTER_GAP) / 0.4));
+      ctx.save();
+      ctx.globalAlpha = clamp01(cardT / 0.3) * (1 - outP);
+      ctx.fillStyle = shade(0.78);
+      ctx.fillRect(0, 0, F.w, F.h);
+      ctx.restore();
+      const half = Math.min(areaX, F.w - areaX) - edge();
+      const W = Math.min(2 * half, 1180);
+      const H = 420;
+      const x = areaX - W / 2;
+      const y = F.chapterY - H / 2 + (F.h - F.chapterY + H) * (1 - inP) + (F.h - F.chapterY + H) * outP;
+      ctx.save();
+      ctx.globalAlpha = 1 - outP * 0.5;
+      ctx.save();
+      ctx.shadowColor = `rgba(${HOTRGB},0.35)`;
+      ctx.shadowBlur = 70;
+      chip(ctx, x, y, W, H, 36, "rgba(26,26,34,0.98)", false);
+      ctx.restore();
+      ctx.strokeStyle = "rgba(255,255,255,0.12)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(x, y, W, H, 36);
+      ctx.stroke();
+      // The header row: the play button and the chapter number beside it.
+      ctx.font = `46px ${TB}`;
+      const kick = b.video.countdown ? `நம்பர் ${rankOf(ch.no)}` : `அத்தியாயம் ${num}`;
+      const kw = ctx.measureText(kick).width;
+      drawPlayDisc(ctx, areaX - kw / 2 - 50, y + 78, 32);
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = TEAL;
+      ctx.fillText(kick, areaX + 20, y + 80);
+      // The name.
+      fitText(ctx, ch.name, areaX, y + 190, 100, W - 120, SNOW, TB);
+      // The upload bar.
+      const up = easeInOut(clamp01((cardT - STUDIO_UPLOAD_FROM) / (STUDIO_UPLOAD_DONE - STUDIO_UPLOAD_FROM)));
+      const bx = x + 70;
+      const bw = W - 140;
+      const by = y + 290;
+      ctx.fillStyle = "rgba(255,255,255,0.12)";
+      ctx.beginPath();
+      ctx.roundRect(bx, by, bw, 20, 10);
+      ctx.fill();
+      const fill = ctx.createLinearGradient(bx, 0, bx + bw, 0);
+      fill.addColorStop(0, CORAL);
+      fill.addColorStop(1, TEAL);
+      ctx.fillStyle = fill;
+      ctx.beginPath();
+      ctx.roundRect(bx, by, Math.max(20, bw * up), 20, 10);
+      ctx.fill();
+      // Under it: the percent while it fills, then a tick and "ரெடி!".
+      ctx.font = `38px ${TB}`;
+      if (up < 1) {
+        ctx.fillStyle = "rgba(247,247,242,0.7)";
+        ctx.fillText(`அப்லோட் ஆகுது… ${Math.floor(up * 100)}%`, areaX, by + 66);
+      } else {
+        const pop = easeOutBack(clamp01((cardT - STUDIO_UPLOAD_DONE) / 0.35));
+        ctx.save();
+        ctx.translate(areaX, by + 66);
+        ctx.scale(pop, pop);
+        const rw = ctx.measureText("ரெடி!").width;
+        ctx.strokeStyle = TEAL;
+        ctx.lineWidth = 7;
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+        ctx.beginPath();
+        ctx.moveTo(-rw / 2 - 52, 0);
+        ctx.lineTo(-rw / 2 - 38, 14);
+        ctx.lineTo(-rw / 2 - 14, -14);
+        ctx.stroke();
+        ctx.fillStyle = TEAL;
+        ctx.fillText("ரெடி!", 10, 0);
+        ctx.restore();
+      }
+      ctx.restore();
     } else if (ch && FEED && cardT < CHAPTER_GAP + 0.4) {
       // A notification drops in over the dimmed screen: the app's icon with the chapter number, the chapter as its message.
       const inP = easeOutBack(clamp01(cardT / 0.5));
@@ -4244,7 +4522,7 @@ export async function renderExplainer(b: Built, outPath: string, workDir: string
   const musicPath = join(workDir, "music.wav");
   const sfxPath = join(workDir, "sfx.wav");
   await writeFile(voicePath, voiceWav);
-  const bed = { pulse: pulseMusic, lofi: lofiMusic, night: nightMusic, bright: brightMusic, voyage: voyageMusic, horror: horrorMusic, ruins: ruinsMusic, nightcam: nightcamMusic, calm: calmMusic }[b.video.music ?? "calm"];
+  const bed = { pulse: pulseMusic, lofi: lofiMusic, night: nightMusic, bright: brightMusic, voyage: voyageMusic, horror: horrorMusic, ruins: ruinsMusic, nightcam: nightcamMusic, studio: studioMusic, calm: calmMusic }[b.video.music ?? "calm"];
   await writeFile(musicPath, bed(b.duration + 0.5, musicSeed));
   await writeFile(sfxPath, sfxTrack(b.duration + 0.5, b.sfx));
 
