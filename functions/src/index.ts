@@ -15,3 +15,4 @@ export { budgetGuard } from "./auto/budget";
 export { codeloveSendMail } from "./codelove/mail";
 export { codeloveWelcome } from "./codelove/welcome";
 export { codeloveFetch } from "./codelove/fetch";
+export { codeloveAdsterra } from "./codelove/adsterra";
