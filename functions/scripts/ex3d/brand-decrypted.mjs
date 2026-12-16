@@ -14,7 +14,7 @@ import { fileURLToPath } from "node:url";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const FUNCTIONS = path.resolve(HERE, "..", "..");
 const require = createRequire(import.meta.url);
-const { createCanvas, GlobalFonts } = require("@napi-rs/canvas");
+const { createCanvas, GlobalFonts, loadImage } = require("@napi-rs/canvas");
 const FONTS = path.join(FUNCTIONS, "assets", "fonts");
 GlobalFonts.registerFromPath(path.join(FONTS, "Poppins-ExtraBold.ttf"), "Pop");
 GlobalFonts.registerFromPath(path.join(FONTS, "MuktaMalar-ExtraBold.ttf"), "Cap");
@@ -100,13 +100,10 @@ function box(X, cx, cy, s) {
   poly(X, [Lt, Ft, Rt, Bt], null, NAVY, lw);
 }
 
-// ── Logo 800×800 (YouTube crops it to a circle: keep the mark inside the middle ~620 px).
-{
-  const W = 800, c = createCanvas(W, W), X = c.getContext("2d");
-  backdrop(X, W, W, W / 2, W * 0.42);
-  box(X, 400, 450, 185);
-  fs.writeFileSync(path.join(OUT, "logo.png"), c.toBuffer("image/png"));
-}
+// The logo itself is the realistic 3D render (brand-mark-3d.mjs → logo.png + mark.png); the banner uses
+// that same 3D box (mark.png) when it exists, else the flat drawing.
+const MARK = path.join(OUT, "mark.png");
+const mark = fs.existsSync(MARK) ? await loadImage(MARK) : null;
 
 // ── Banner 2560×1440 (safe area: x 507–2053, y 508–931).
 {
@@ -123,7 +120,8 @@ function box(X, cx, cy, s) {
   }
   X.restore();
 
-  box(X, 700, 730, 118);
+  if (mark) X.drawImage(mark, 470, 520, 400, 400); // 1600 px render, the box fills its middle
+  else box(X, 700, 730, 118);
 
   const text = (s, x, y, font, fill, lw) => {
     X.font = font;
@@ -148,4 +146,4 @@ function box(X, cx, cy, s) {
   if (right > 2053) console.warn(`banner text ends at x=${Math.round(right)}, past the safe area`);
   fs.writeFileSync(path.join(OUT, "banner.png"), c.toBuffer("image/png"));
 }
-console.log(`logo.png + banner.png → ${OUT}`);
+console.log(`banner.png → ${OUT}`);
