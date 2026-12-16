@@ -75,7 +75,7 @@ function videoList() {
 // ── A tiny static server for the page, three.js, the fonts, the video's scene file and the host picture.
 // In the preview, "?v=NN" on the page and its files picks any video of the channel.
 const PAGE_FILES = new Set(["core.js", "util.js", "materials.js"]);
-const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".ttf": "font/ttf", ".png": "image/png", ".glb": "model/gltf-binary", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp" };
+const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".ttf": "font/ttf", ".png": "image/png", ".glb": "model/gltf-binary", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp", ".txt": "text/plain; charset=utf-8" };
 const server = http.createServer((req, res) => {
   const [rawPath, query = ""] = req.url.split("?");
   const url = decodeURIComponent(rawPath);
@@ -104,6 +104,8 @@ const server = http.createServer((req, res) => {
     const last = fs.existsSync(stills) ? fs.readdirSync(stills).filter((f) => /^t[\d.]+\.jpg$/.test(f)).sort().at(-1) : null;
     file = ctx.thumb ?? (last ? path.join(stills, last) : path.join(ctx.V.out, "sheet.jpg"));
   }
+  // The video's YouTube text (TITLE / DESCRIPTION / TAGS), for the preview's side panel.
+  else if (url === "/meta") file = path.join(ctx.V.dir, `${ctx.V.slug}.txt`);
   // Preview mode: the player page, its settings, the audio and the video list.
   else if (url === "/preview") file = path.join(HERE, "page", "preview.html");
   else if (url === "/voice.wav" || url === "/music.wav") file = path.join(ctx.V.out, url.slice(1));

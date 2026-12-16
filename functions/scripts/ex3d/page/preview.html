@@ -25,6 +25,13 @@
   #scenes button.on { border-color: #ffbf3c; color: #ffbf3c; }
   #fps { font-variant-numeric: tabular-nums; }
   kbd { background: #222935; border: 1px solid #343d4c; border-radius: 4px; padding: 0 5px; font-size: 12px; }
+  #thumbCol { width: min(30vw, calc((100vh - 220px) * 9 / 16)); min-width: 220px; flex: none; display: flex; flex-direction: column; gap: 10px; overflow-y: auto; }
+  #thumb { width: 100%; aspect-ratio: 9 / 16; border-radius: 12px; background: #000; box-shadow: 0 8px 30px rgba(0,0,0,.45); }
+  .ph { font-weight: 700; font-size: 15px; color: #ffbf3c; }
+  #meta .blk { background: #171c24; border: 1px solid #2a3240; border-radius: 10px; padding: 8px 10px; margin-bottom: 8px; color: #e8ecf2; white-space: pre-wrap; font-size: 13px; }
+  #meta .lab { display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: #9aa4b2; margin-bottom: 4px; }
+  #meta .lab button { padding: 2px 8px; font-size: 12px; }
+  #meta .desc { max-height: 160px; overflow-y: auto; }
   #list { width: 300px; flex: none; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding-right: 4px; }
   #listHead { font-weight: 700; font-size: 15px; padding: 4px 2px 6px; color: #ffbf3c; }
   .card { display: flex; gap: 10px; padding: 7px; border-radius: 10px; background: #171c24; border: 1px solid #2a3240; color: inherit; text-decoration: none; }
@@ -69,6 +76,13 @@
   <div id="line"></div>
   <div class="muted"><kbd>Space</kbd> play/pause · <kbd>←</kbd> <kbd>→</kbd> 1 s · <kbd>,</kbd> <kbd>.</kbd> one frame · click a scene to jump</div>
   <div id="scenes"></div>
+</div>
+<div id="thumbCol">
+  <div class="ph">Thumbnail <span class="muted" id="thumbSrc"></span></div>
+  <canvas id="thumb" width="540" height="960"></canvas>
+  <div class="row"><button id="thumbSave">⬇ Save PNG</button></div>
+  <div class="ph">YouTube</div>
+  <div id="meta" class="muted">No title/description file yet.</div>
 </div>
 <script type="module">
   const big = document.getElementById("big");
@@ -119,6 +133,43 @@
   const out = window.__out;
   stage.prepend(out);
   big.textContent = "▶";
+
+  // Right panel: the thumbnail frame (the video's last 0.1 s: thumbnail.png or the 3D frame, with the title
+  // text), drawn once, plus the YouTube title / description / tags with copy buttons.
+  const thumbC = document.getElementById("thumb");
+  const drawThumb = () => {
+    window.__draw(tl.duration - 0.05);
+    thumbC.getContext("2d").drawImage(out, 0, 0, thumbC.width, thumbC.height);
+  };
+  drawThumb();
+  document.getElementById("thumbSrc").textContent = tl.thumbImage ? "· thumbnail.png + text" : "· 3D frame + text (no thumbnail.png yet)";
+  document.getElementById("thumbSave").onclick = () => {
+    window.__draw(tl.duration - 0.05);
+    out.toBlob((b) => {
+      const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(b), download: `${cfg.no} thumbnail.png` });
+      a.click();
+      window.__draw(t);
+    }, "image/png");
+  };
+  fetch(`/meta${q}`).then((r) => (r.ok ? r.text() : null)).then((txt) => {
+    if (!txt) return;
+    txt = txt.replace(/\r/g, "");
+    const title = /TITLE:?\n(.+)\n/.exec(txt)?.[1]?.trim() ?? "";
+    const desc = /DESCRIPTION:?\n([\s\S]+?)\n\nTAGS:?\n/.exec(txt)?.[1]?.trim() ?? "";
+    const tags = /TAGS:?\n(.+)/.exec(txt)?.[1]?.trim() ?? "";
+    const metaEl = document.getElementById("meta");
+    metaEl.textContent = "";
+    for (const [name, val, cls] of [["Title", title, ""], ["Description", desc, "desc"], [`Tags (${tags.length} chars)`, tags, ""]]) {
+      if (!val) continue;
+      const blk = document.createElement("div");
+      blk.className = "blk";
+      blk.innerHTML = `<div class="lab"><span></span><button>Copy</button></div><div class="${cls}"></div>`;
+      blk.querySelector("span").textContent = name;
+      blk.querySelector(`.lab + div`).textContent = val;
+      blk.querySelector("button").onclick = (e) => { navigator.clipboard.writeText(val); e.target.textContent = "Copied ✓"; setTimeout(() => (e.target.textContent = "Copy"), 1200); };
+      metaEl.append(blk);
+    }
+  });
 
   // DRAFT (no recorded voice yet): the browser's free Tamil voice speaks each line at its estimated start.
   // If it is still speaking when the next line is due, the clock waits for it, so no words are cut.
