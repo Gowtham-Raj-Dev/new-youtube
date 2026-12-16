@@ -79,13 +79,18 @@ for (let w = 0; w < db.length; ) {
   while (w < db.length && db[w] < quietDb) w++;
   if (w - from >= 5) runs.push({ from: from / 100, to: w / 100 });
 }
-/** The cut just before a line that Gemini says starts at s: the nearest pause ending close to s. */
+/**
+ * The cut just before a line that Gemini says starts at s: a real breath pause near s. Short silences
+ * inside words (the closure of a double consonant, e.g. "எ-ப்படி") are skipped when a sentence pause
+ * (≥ 0.18 s) is near, or the cut would take the line's first letter into the line before.
+ */
 const snap = (s, lo, hi) => {
+  const near = runs.filter((r) => r.to >= lo && r.from <= hi && Math.abs(r.to - s) < 0.9);
+  const long = near.filter((r) => r.to - r.from >= 0.18);
   let best = null, bestCost = Infinity;
-  for (const r of runs) {
-    if (r.to < lo || r.from > hi) continue;
-    const c = Math.abs(r.to - s) - 0.15 * Math.min(r.to - r.from, 0.6); // closeness, then length
-    if (c < bestCost && Math.abs(r.to - s) < 0.8) [best, bestCost] = [r, c];
+  for (const r of long.length ? long : near) {
+    const c = Math.abs(r.to - s) - 0.4 * Math.min(r.to - r.from, 0.6); // closeness, then length
+    if (c < bestCost) [best, bestCost] = [r, c];
   }
   if (best) return Math.max(best.from, best.to - 0.06); // just before the line's first sound
   // No pause near: the quietest 10 ms within ±0.3 s.
@@ -98,8 +103,22 @@ const starts = texts.map((_, i) => answer.starts.find((x) => Number(x.line) === 
 if (starts.some((s) => typeof s !== "number")) throw new Error(`Gemini missed lines: ${JSON.stringify(answer.starts)}`);
 const cuts = [];
 for (let i = 0; i < texts.length; i++) {
-  const lo = i ? cuts[i - 1] + 0.3 : 0, hi = i < texts.length - 1 ? starts[i + 1] - 0.3 : dur;
+  // The first line starts with the take: Gemini often speaks from the very first sample.
+  if (i === 0) { cuts.push(0); continue; }
+  const lo = cuts[i - 1] + 0.3, hi = i < texts.length - 1 ? starts[i + 1] - 0.3 : dur;
   cuts.push(Math.min(Math.max(snap(starts[i], lo, hi), lo), hi));
+}
+// The tail word ("நன்றி.") is the last short burst of speech after a real pause. Gemini often puts its
+// start too early (at a comma pause inside the last line), which would cut off the last line's end.
+if (script.flow && cuts.length > 1) {
+  const end = db.findLastIndex((d) => d >= quietDb) / 100;
+  const pause = runs.filter((r) => r.to - r.from >= 0.15 && r.to < end - 0.15 && end - r.to <= 1.1).pop();
+  const k = cuts.length - 1;
+  if (pause && pause.to - 0.06 > cuts[k]) {
+    const at = Math.max(pause.from, pause.to - 0.06);
+    console.log(`  tail word moved ${cuts[k].toFixed(2)} → ${at.toFixed(2)} (last line keeps its end)`);
+    cuts[k] = at;
+  }
 }
 const splits = cuts.map((a, i) => [+a.toFixed(2), +(i < cuts.length - 1 ? cuts[i + 1] : dur).toFixed(2)]);
 fs.writeFileSync(path.join(dir, `${take}.splits.json`), JSON.stringify(splits));
@@ -108,7 +127,11 @@ fs.writeFileSync(path.join(dir, `${take}.splits.json`), JSON.stringify(splits));
 splits.forEach(([a, b], i) => {
   const letters = texts[i].replace(/\s+/g, "").length;
   const rate = (b - a) / letters;
-  console.log(`${String(i + 1).padStart(3)} ${a.toFixed(2).padStart(6)}–${b.toFixed(2).padEnd(6)} ${(rate).toFixed(3)} s/letter${rate < 0.045 || rate > 0.11 ? "  ← check" : ""}  ${texts[i].slice(0, 40)}`);
+  // The silence the cut sits in (a cut in under 0.15 s of quiet may be inside a word).
+  const gap = i ? runs.find((r) => r.from <= a + 0.07 && r.to >= a) : null;
+  const gapNote = !i ? "" : gap ? ` pause ${(gap.to - gap.from).toFixed(2)}` : " NO PAUSE";
+  const warn = rate < 0.045 || rate > 0.11 || (i && (!gap || gap.to - gap.from < 0.15));
+  console.log(`${String(i + 1).padStart(3)} ${a.toFixed(2).padStart(6)}–${b.toFixed(2).padEnd(6)} ${(rate).toFixed(3)} s/letter${gapNote}${warn ? "  ← check" : ""}  ${texts[i].slice(0, 40)}`);
 });
 const problems = (answer.problems ?? []).filter((p) => p && !/^none/i.test(p));
 if (problems.length) {

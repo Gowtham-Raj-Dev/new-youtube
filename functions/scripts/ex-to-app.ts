@@ -8,9 +8,9 @@
  *   npm run ex-to-app -- <channel id> <folder no.> <YYYY-MM-DD> <HH:mm> --go     does it
  */
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import ffmpegPath from "ffmpeg-static";
 import { applicationDefault, initializeApp } from "firebase-admin/app";
 import { FieldValue, Timestamp, getFirestore } from "firebase-admin/firestore";
@@ -19,7 +19,19 @@ import { COLLECTIONS, storagePaths } from "@shortflow/shared";
 import { CHANNEL_DIR } from "../src/explainer/explainer";
 
 const PROJECT = "fir-4b5dc";
-const VIDEOS = join(CHANNEL_DIR, "Videos");
+/** --c=<channel key> (Channels/<name>/channel.json "key"), e.g. decrypted-things; Ulagam Ippo by default. */
+function videosDir() {
+  const key = process.argv.find((a) => a.startsWith("--c="))?.slice(4);
+  if (!key) return join(CHANNEL_DIR, "Videos");
+  const channels = resolve(CHANNEL_DIR, "..");
+  const dir = readdirSync(channels).find((d) => {
+    const file = join(channels, d, "channel.json");
+    return existsSync(file) && JSON.parse(readFileSync(file, "utf8").replace(/^﻿/, "")).key === key;
+  });
+  if (!dir) throw new Error(`No channel with key "${key}"`);
+  return join(channels, dir, "Videos");
+}
+const VIDEOS = videosDir();
 
 async function main() {
   const args = process.argv.slice(2);
@@ -115,8 +127,15 @@ async function main() {
     }
   }
   // A Short's thumbnail is a frame of it, saved next to it as "<NN> ….jpg".
-  const thumb = shortNo ? readdirSync(folder).find((f) => f.endsWith(".jpg") && f.startsWith(prefix))! : "thumbnail.jpg";
-  await bucket.upload(join(folder, thumb), { destination: thumbnailPath, resumable: false, metadata: { contentType: "image/jpeg" } });
+  let thumb = shortNo ? readdirSync(folder).find((f) => f.endsWith(".jpg") && f.startsWith(prefix))! : "thumbnail.jpg";
+  // 3D Shorts keep a full-size thumbnail.png: a JPEG copy (under YouTube's 2 MB) is what goes up.
+  if (!shortNo && !existsSync(join(folder, thumb)) && existsSync(join(folder, "thumbnail.png"))) {
+    const jpg = join(mkdtempSync(join(tmpdir(), "ui-thumb-")), "thumbnail.jpg");
+    const ff = spawnSync(ffmpegPath as unknown as string, ["-hide_banner", "-loglevel", "error", "-y", "-i", join(folder, "thumbnail.png"), "-q:v", "3", jpg]);
+    if (ff.status !== 0) throw new Error(`thumbnail: ${ff.stderr}`);
+    thumb = jpg;
+  }
+  await bucket.upload(thumb.includes(":") || thumb.startsWith("/") ? thumb : join(folder, thumb), { destination: thumbnailPath, resumable: false, metadata: { contentType: "image/jpeg" } });
   console.log("uploaded");
 
   const at = ready ? null : Timestamp.fromMillis(publishAt);
