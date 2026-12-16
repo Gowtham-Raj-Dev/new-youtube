@@ -1,0 +1,12 @@
+{
+ "key": "ulagam-ippo",
+ "name": "Ulagam Ippo",
+ "language": "ta",
+ "voice": {
+  "provider": "gemini",
+  "note": "LOCKED: HOST_VOICE in functions/src/explainer/explainer.ts (Gemini Leda, 8-year-old Tamil boy style, 1.12x). Recorded with npm run ex-voice; the script lives in src/explainer/<slug>.ts."
+ },
+ "host": "host/host.png",
+ "theme": "warm",
+ "music": "bright"
+}

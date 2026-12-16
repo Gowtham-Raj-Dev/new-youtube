@@ -1,11 +1,13 @@
 /**
- * Renders a 3D Ulagam Ippo Short: page/ (three.js) in headless Chrome, one frame at a time, into
- * "<video>/3d/video.mp4", then mixes in the voice and music → "<video>/<slug>.mp4".
- * Run `npm run ex-3d-prep` first (timeline.json, voice.wav, music.wav).
+ * Renders a 3D Short of any channel: page/ (three.js engine) + the video's scene file in headless
+ * Chrome, one frame at a time, into "<video>/3d/video.mp4", then mixes in the voice and music →
+ * "<video>/<slug>.mp4". Make timeline.json, voice.wav and music.wav first:
+ *   Ulagam Ippo (Gemini voice):  npm run ex-3d-prep -- --v=16
+ *   ElevenLabs channels:         node scripts/ex3d/voice.mjs --c=<key> --v=<NN>
  *
- *   node scripts/ex3d/render.mjs --v=16                     whole video
- *   node scripts/ex3d/render.mjs --v=16 --still=2,12.5,40   a few frames as jpg in 3d/stills
- *   node scripts/ex3d/render.mjs --v=16 --from=10 --to=20   a part only (3d/part.mp4, no audio)
+ *   node scripts/ex3d/render.mjs --c=<key> --v=16                     whole video (--c: Ulagam Ippo when left out)
+ *   node scripts/ex3d/render.mjs --c=<key> --v=16 --still=2,12.5,40   a few frames as jpg in 3d/stills
+ *   node scripts/ex3d/render.mjs --c=<key> --v=16 --from=10 --to=20   a part only (3d/part.mp4, no audio)
  *
  * three.js and puppeteer-core come from the three-d-models project (THREE_DIR / PUPPETEER_FROM);
  * Chrome from CHROME.
@@ -16,33 +18,32 @@ import http from "node:http";
 import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
+import { FFMPEG, FUNCTIONS, HERE, arg, pickChannel, pickVideo } from "./channels.mjs";
 
-const HERE = import.meta.dirname;
-const FUNCTIONS = path.resolve(HERE, "..", "..");
 const SITES = path.resolve(FUNCTIONS, "..", "..");
 const THREE_DIR = process.env.THREE_DIR ?? path.join(SITES, "three-d-models", "node_modules", "three");
 const PUPPETEER_FROM = process.env.PUPPETEER_FROM ?? path.join(SITES, "three-d-models", "package.json");
 const CHROME = process.env.CHROME ?? "C:/Program Files/Google/Chrome/Application/chrome.exe";
-const FFMPEG = path.join(FUNCTIONS, "node_modules", "ffmpeg-static", "ffmpeg.exe");
-const CHANNEL = path.resolve(FUNCTIONS, "..", "Channels", "Ulagam Ippo");
 const puppeteer = createRequire(PUPPETEER_FROM)("puppeteer-core");
 
-const arg = (name) => process.argv.find((a) => a.startsWith(`--${name}=`))?.split("=")[1];
-const no = (arg("v") ?? "16").padStart(2, "0");
-const slug = fs.readdirSync(path.join(CHANNEL, "Videos")).find((d) => d.startsWith(`${no} `));
-if (!slug) throw new Error(`No video ${no}`);
-const DIR = path.join(CHANNEL, "Videos", slug);
-const OUT = path.join(DIR, "3d");
+const CH = pickChannel();
+const VID = pickVideo(CH);
+const { slug, dir: DIR, out: OUT } = VID;
 const tl = JSON.parse(fs.readFileSync(path.join(OUT, "timeline.json"), "utf8"));
+const HOST = CH.host ? path.join(CH.dir, CH.host) : null;
+if (!fs.existsSync(VID.scenesFile)) throw new Error(`No scene file ${VID.scenesFile}`);
 
-// ── A tiny static server for the page, three.js, the fonts and the host picture.
+// ── A tiny static server for the page, three.js, the fonts, the video's scene file and the host picture.
+const PAGE_FILES = new Set(["core.js", "util.js", "materials.js"]);
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".ttf": "font/ttf", ".png": "image/png" };
 const server = http.createServer((req, res) => {
   const url = decodeURIComponent(req.url.split("?")[0]);
   let file = null;
   if (url === "/") file = path.join(HERE, "page", "index.html");
-  else if (url === "/scene.js") file = path.join(HERE, "page", "scene.js");
-  else if (url === "/host.png") file = path.join(CHANNEL, "host", "host.png");
+  else if (PAGE_FILES.has(url.slice(1))) file = path.join(HERE, "page", url.slice(1));
+  else if (url === "/video.js") file = VID.scenesFile;
+  else if (url.startsWith("/kit/")) file = path.join(HERE, "kit", path.basename(url));
+  else if (url === "/host.png" && HOST) file = HOST;
   else if (url.startsWith("/three/")) file = path.join(THREE_DIR, url.slice(7));
   else if (url.startsWith("/fonts/")) file = path.join(FUNCTIONS, "assets", "fonts", path.basename(url));
   if (!file || !fs.existsSync(file)) {
@@ -78,8 +79,8 @@ const gpu = await page.evaluate(() => {
   const ext = gl?.getExtension("WEBGL_debug_renderer_info");
   return ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : "?";
 });
-console.log(`${slug}: ${tl.duration} s · WebGL: ${gpu}`);
-const plan = await page.evaluate((t) => window.__setup(t), tl);
+console.log(`${CH.name} · ${slug}: ${tl.duration} s · WebGL: ${gpu}`);
+const plan = await page.evaluate((t) => window.__setup(t), { ...tl, theme: CH.theme, host: !!HOST, scenes: "/video.js" });
 console.log(plan.join("\n"));
 
 const timing = { draw: 0, shot: 0, n: 0 };
