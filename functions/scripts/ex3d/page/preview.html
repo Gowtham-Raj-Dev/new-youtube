@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="ta">
+<head>
+<meta charset="utf-8" />
+<title>Preview</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #101318; color: #e8ecf2; font: 14px/1.4 system-ui, "Segoe UI", sans-serif; }
+  body { display: flex; gap: 20px; padding: 16px; height: 100vh; }
+  #c { display: none; }
+  #stage { height: 100%; aspect-ratio: 9 / 16; position: relative; flex: none; background: #000; border-radius: 14px; overflow: hidden; box-shadow: 0 10px 40px rgba(0,0,0,.5); cursor: pointer; }
+  #stage canvas { width: 100%; height: 100%; display: block; }
+  #big { position: absolute; inset: 0; display: grid; place-items: center; font-size: 72px; color: #fff; text-shadow: 0 4px 20px rgba(0,0,0,.6); pointer-events: none; }
+  #side { flex: 1; min-width: 260px; max-width: 460px; display: flex; flex-direction: column; gap: 14px; }
+  h1 { font-size: 17px; margin: 4px 0 0; }
+  .muted { color: #9aa4b2; font-size: 13px; }
+  .row { display: flex; gap: 8px; align-items: center; }
+  button { background: #222935; color: #e8ecf2; border: 1px solid #343d4c; border-radius: 8px; padding: 8px 12px; font: inherit; cursor: pointer; }
+  button:hover { background: #2c3544; }
+  button.primary { background: #ffbf3c; color: #14213d; border-color: #ffbf3c; font-weight: 700; min-width: 96px; }
+  input[type=range] { width: 100%; accent-color: #ffbf3c; }
+  #time { font-variant-numeric: tabular-nums; min-width: 120px; }
+  #scenes { display: flex; flex-direction: column; gap: 4px; overflow: auto; }
+  #scenes button { text-align: left; display: flex; justify-content: space-between; padding: 6px 10px; }
+  #scenes button.on { border-color: #ffbf3c; color: #ffbf3c; }
+  #fps { font-variant-numeric: tabular-nums; }
+  kbd { background: #222935; border: 1px solid #343d4c; border-radius: 4px; padding: 0 5px; font-size: 12px; }
+  select { background: #222935; color: #e8ecf2; border: 1px solid #343d4c; border-radius: 8px; padding: 7px 10px; font: inherit; width: 100%; }
+  .badge { display: inline-block; font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 99px; background: #3a2f10; color: #ffbf3c; }
+  #line { background: #171c24; border: 1px solid #2a3240; border-radius: 10px; padding: 10px 12px; min-height: 44px; font-size: 15px; }
+  #err { color: #ff8a7a; white-space: pre-wrap; }
+</style>
+<script type="importmap">{ "imports": { "three": "/three/build/three.module.js", "three/addons/": "/three/examples/jsm/" } }</script>
+</head>
+<body>
+<canvas id="c" width="1080" height="1920"></canvas>
+<div id="stage"><div id="big">Loading…</div></div>
+<div id="side">
+  <select id="pick" title="Video"></select>
+  <div>
+    <h1 id="title">Preview</h1>
+    <div class="muted">Live preview of the 3D video with voice and music. Nothing is rendered or saved.</div>
+    <div id="draftNote" class="muted" hidden><span class="badge">DRAFT</span> No recorded voice yet: the browser's free Tamil voice reads the lines and the timing is estimated. The real voice comes later.</div>
+    <div id="err"></div>
+  </div>
+  <div class="row">
+    <button id="play" class="primary">▶ Play</button>
+    <button id="back">−2 s</button>
+    <button id="fwd">+2 s</button>
+    <span id="time">0.00 / 0.00</span>
+  </div>
+  <input id="seek" type="range" min="0" max="1" step="0.01" value="0" />
+  <div class="row muted">
+    <label><input id="music" type="checkbox" checked /> Music</label>
+    <span id="fps"></span>
+  </div>
+  <div id="line"></div>
+  <div class="muted"><kbd>Space</kbd> play/pause · <kbd>←</kbd> <kbd>→</kbd> 1 s · <kbd>,</kbd> <kbd>.</kbd> one frame · click a scene to jump</div>
+  <div id="scenes"></div>
+</div>
+<script type="module">
+  const big = document.getElementById("big");
+  const errEl = document.getElementById("err");
+  const fail = (m) => { errEl.textContent = m; big.textContent = "!"; throw new Error(m); };
+  const qv = new URLSearchParams(location.search).get("v") ?? "";
+  const q = qv ? `?v=${qv}` : "";
+
+  // Video list: picking one reloads the page for that video.
+  const pick = document.getElementById("pick");
+  fetch(`/videos.json${q}`).then((r) => r.json()).then((list) => {
+    const label = { script: "script only", draft: "draft", voice: "voice ready", rendered: "rendered" };
+    for (const v of list.videos) {
+      const o = new Option(`${v.no} · ${v.title} — ${label[v.state] ?? v.state}${v.scene ? "" : " · no 3D yet"}`, v.no);
+      o.selected = v.no === list.current;
+      pick.add(o);
+    }
+  });
+  pick.onchange = () => (location.search = `?v=${pick.value}`);
+
+  await import("/core.js");
+  while (!window.__ready) await new Promise((r) => setTimeout(r, 30));
+  const cfg = await (await fetch(`/preview.json${q}`)).json();
+  if (cfg.error) fail(cfg.error);
+  const tl = cfg.tl;
+  document.title = `Preview · ${cfg.title}`;
+  document.getElementById("title").textContent = cfg.title;
+  let plan;
+  try {
+    plan = await window.__setup(tl);
+  } catch (e) {
+    fail(`Scene file error: ${e.message}`);
+  }
+
+  const stage = document.getElementById("stage");
+  const out = window.__out;
+  stage.prepend(out);
+  big.textContent = "▶";
+
+  // DRAFT (no recorded voice yet): the browser's free Tamil voice speaks each line at its estimated start.
+  // If it is still speaking when the next line is due, the clock waits for it, so no words are cut.
+  const DRAFT = !!tl.draft;
+  document.getElementById("draftNote").hidden = !DRAFT;
+  const synth = window.speechSynthesis;
+  let taVoice = null;
+  const findVoice = () => {
+    const vs = synth?.getVoices() ?? [];
+    taVoice = vs.find((v) => /pallavi/i.test(v.name)) ?? vs.find((v) => /^ta/i.test(v.lang)) ?? null;
+  };
+  if (DRAFT && synth) {
+    findVoice();
+    synth.onvoiceschanged = findVoice;
+  }
+  let speaking = false, nextLine = 0;
+  function speak(l) {
+    if (!synth) return;
+    const u = new SpeechSynthesisUtterance(l.say ?? l.text);
+    u.lang = "ta-IN";
+    if (taVoice) u.voice = taVoice;
+    u.rate = 1.1;
+    speaking = true;
+    u.onend = u.onerror = () => (speaking = false);
+    synth.speak(u);
+  }
+  function stopSpeech() {
+    synth?.cancel();
+    speaking = false;
+  }
+  // The line to speak next after a jump to t: the one under t (said from its start), else the next.
+  const lineAt = (x) => {
+    const i = tl.lines.findIndex((l) => l.end > x);
+    return i < 0 ? tl.lines.length : i;
+  };
+
+  // Audio: voice + music (music lowered under the voice, roughly as in the final mix).
+  const voice = new Audio(cfg.audio?.voice ?? "/voice.wav");
+  const music = new Audio(cfg.audio?.music ?? "/music.wav");
+  music.volume = DRAFT ? 0.18 : 0.3;
+  voice.preload = music.preload = "auto";
+  let playing = false;
+  let t = 0;
+  let clock0 = 0, t0 = 0;
+  const D = tl.duration;
+  const seek = document.getElementById("seek");
+  seek.max = D;
+  const timeEl = document.getElementById("time");
+  const playBtn = document.getElementById("play");
+  const musicOn = document.getElementById("music");
+
+  // Scene list from the plan ("key from–to").
+  const scenesEl = document.getElementById("scenes");
+  const scenes = plan.map((s) => {
+    const [key, range] = s.split(" ");
+    const [from, to] = range.split("–").map(Number);
+    const b = document.createElement("button");
+    b.innerHTML = `<span>${key}</span><span class="muted">${from.toFixed(1)} s</span>`;
+    b.onclick = () => go(Math.max(0, from + 0.01));
+    scenesEl.append(b);
+    return { key, from, to, b };
+  });
+
+  function syncAudio() {
+    for (const a of DRAFT ? [music] : [voice, music]) {
+      if (Math.abs(a.currentTime - t) > (DRAFT ? 0.4 : 0.08)) a.currentTime = Math.min(t, (a.duration || D) - 0.01);
+    }
+  }
+  function play() {
+    if (t >= D - 0.02) t = 0;
+    playing = true;
+    clock0 = performance.now();
+    t0 = t;
+    syncAudio();
+    if (DRAFT) nextLine = lineAt(t);
+    else voice.play();
+    if (musicOn.checked) music.play();
+    playBtn.textContent = "❚❚ Pause";
+    big.textContent = "";
+  }
+  function pause() {
+    playing = false;
+    voice.pause();
+    music.pause();
+    stopSpeech();
+    playBtn.textContent = "▶ Play";
+    big.textContent = "▶";
+  }
+  function go(x) {
+    t = Math.max(0, Math.min(D - 0.001, x));
+    clock0 = performance.now();
+    t0 = t;
+    syncAudio();
+    if (DRAFT) {
+      stopSpeech();
+      nextLine = lineAt(t);
+    }
+    draw();
+  }
+  // Draft clock: real time, but held at a line's start while the previous line is still being spoken.
+  function draftTick() {
+    let x = t0 + (performance.now() - clock0) / 1000;
+    const l = tl.lines[nextLine];
+    if (l && x >= l.start) {
+      if (speaking) {
+        x = l.start;
+        clock0 = performance.now();
+        t0 = x;
+        if (!music.paused) music.pause();
+      } else {
+        speak(l);
+        nextLine++;
+        if (musicOn.checked && music.paused) { music.currentTime = Math.min(x, (music.duration || D) - 0.01); music.play(); }
+      }
+    }
+    // After the last line: wait for the voice before the ending (and the thumbnail frame) plays.
+    const last = tl.lines.at(-1);
+    if (!l && speaking && x > last.end) {
+      x = last.end;
+      clock0 = performance.now();
+      t0 = x;
+    }
+    return x;
+  }
+  musicOn.onchange = () => (musicOn.checked && playing ? (music.currentTime = t, music.play()) : music.pause());
+  playBtn.onclick = () => (playing ? pause() : play());
+  stage.onclick = () => (playing ? pause() : play());
+  document.getElementById("back").onclick = () => go(t - 2);
+  document.getElementById("fwd").onclick = () => go(t + 2);
+  seek.oninput = () => go(Number(seek.value));
+  addEventListener("keydown", (e) => {
+    if (e.code === "Space") { e.preventDefault(); playing ? pause() : play(); }
+    else if (e.key === "ArrowLeft") go(t - 1);
+    else if (e.key === "ArrowRight") go(t + 1);
+    else if (e.key === ",") go(t - 1 / 30);
+    else if (e.key === ".") go(t + 1 / 30);
+  });
+
+  let frames = 0, fpsT = performance.now();
+  function draw() {
+    window.__draw(t);
+    seek.value = t;
+    timeEl.textContent = `${t.toFixed(2)} / ${D.toFixed(2)}`;
+    for (const s of scenes) s.b.classList.toggle("on", t >= s.from && t < s.to);
+    const cur = tl.lines.find((l) => t >= l.start - 0.05 && t < l.end + 0.3);
+    const txt = cur ? cur.text : "";
+    if (lineEl.dataset.t !== txt) { lineEl.dataset.t = txt; lineEl.textContent = txt; }
+  }
+  const lineEl = document.getElementById("line");
+  function loop() {
+    if (playing) {
+      // The voice is the clock (keeps picture and sound together even when frames are slow); a draft uses
+      // real time, held while the browser voice finishes a line.
+      if (DRAFT) t = draftTick();
+      else t = !voice.paused && voice.currentTime > 0 ? voice.currentTime : t0 + (performance.now() - clock0) / 1000;
+      if (t >= D) {
+        t = D - 0.001;
+        if (DRAFT && speaking) { clock0 = performance.now(); t0 = t; } // let the last line finish
+        else pause();
+      }
+      draw();
+      frames++;
+      const now = performance.now();
+      if (now - fpsT > 1000) {
+        document.getElementById("fps").textContent = `${Math.round((frames * 1000) / (now - fpsT))} fps`;
+        frames = 0;
+        fpsT = now;
+      }
+    }
+    requestAnimationFrame(loop);
+  }
+  draw();
+  loop();
+</script>
+</body>
+</html>

@@ -1,5 +1,5 @@
 /**
- * ex3d engine: 3D Shorts for every channel (Ulagam Ippo, the 3D Shorts channel, …), drawn with three.js.
+ * ex3d engine: 3D Shorts for every channel (Ulagam Ippo, Decrypted Things, …), drawn with three.js.
  * Every model is built from code (lathe profiles, boxes, tubes, canvas textures): nothing is
  * downloaded, so there is nothing anyone else owns in the picture.
  *
@@ -21,7 +21,9 @@ const V2 = THREE.Vector2;
 const V3 = THREE.Vector3;
 
 const canvas = document.getElementById("c");
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true, powerPreference: "high-performance" });
+// Alpha, so a scene without a background lets a 2D backdrop (ui.backdrop) show through.
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: true, powerPreference: "high-performance" });
+renderer.setClearColor(0x000000, 0);
 renderer.setPixelRatio(1);
 renderer.setSize(W, H, false);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -327,6 +329,23 @@ const THEMES = {
     hook: { ink: "#fff", em: "#ffd23c", stroke: "#020a16" },
     cap: { ink: "#fff", stroke: "#020a16", now: "#ffd23c" },
   },
+  // Bright toy-like 3D ("Decrypt"-style): sunny colours, white pills, hard cuts between shots.
+  toy: {
+    fonts: { Cap: "MuktaMalar-ExtraBold.ttf", Lab: "HindMadurai-Bold.ttf", Head: "MuktaMalar-ExtraBold.ttf", Pop: "Poppins-ExtraBold.ttf" },
+    vignette: [30, 24, 40, 0.16],
+    fade: "#ffffff",
+    cut: true,
+    label: { "": ["rgba(255,255,255,.96)", "#ff9f1c", "#14213d"], cool: ["rgba(232,246,255,.97)", "#2f9be8", "#0c3555"], hot: ["rgba(255,238,230,.97)", "#ef3b2c", "#5a1204"], good: ["rgba(234,250,238,.97)", "#22b04b", "#0b3d1a"] },
+    stem: [255, 159, 28],
+    dot: ["#ffbf4d", "#14213d"],
+    chip: { bg: "rgba(20,33,61,.7)", border: "rgba(255,159,28,.85)", no: "#ffbf4d", name: "#ffffff" },
+    title: { no: "#ffbf4d", name: "#ffffff" },
+    note: { bg: "rgba(20,33,61,.78)", border: "rgba(255,159,28,.9)", ink: "#ffffff", em: "#ffd23c" },
+    hook: { ink: "#fff", em: "#ffd23c", stroke: "#14213d" },
+    // Shorts-style captions low in the frame (the user, 2026-12-16): big bold white, thick navy outline,
+    // the word being said in yellow (times guessed by letters when the voice gives none), a pop on each chunk.
+    cap: { ink: "#fff", stroke: "#0b1430", now: "#ffd23c", guess: true, size: 76, lead: 92, y: 1590, max: 800, width: 16, pop: true },
+  },
 };
 function makeTheme(spec) {
   const s = typeof spec === "string" ? { base: spec } : spec ?? {};
@@ -490,7 +509,16 @@ function chunks(line) {
   let at = line.start;
   return parts.map((p) => {
     const d = ((line.end - line.start) * p.map((j) => words[j]).join(" ").length) / total;
-    const c = { text: text(p), start: at, end: at + d };
+    // Estimated word times (by letters) inside the chunk, for themes that colour the word being said.
+    const letters = p.reduce((s, j) => s + words[j].length + 1, 0);
+    let w0 = at;
+    const est = p.map((j, n) => {
+      const dw = (d * (words[j].length + 1)) / letters;
+      const o = { w: n === p.length - 1 ? words[j].replace(/[,]$/, "") : words[j], s: w0, e: w0 + dw };
+      w0 += dw;
+      return o;
+    });
+    const c = { text: text(p), start: at, end: at + d, words: THEME.cap.guess ? est : undefined };
     at += d;
     return c;
   });
@@ -498,6 +526,95 @@ function chunks(line) {
 
 // ───────────────────────── the frame ─────────────────────────
 let PLAN = null;
+let MOD = null;
+let THUMB_IMG = null;
+/** A ready-made thumbnail picture, scaled to cover the 1080×1920 frame (centre crop). */
+function drawCover(img) {
+  const s = Math.max(W / img.naturalWidth, H / img.naturalHeight);
+  const w = img.naturalWidth * s, h = img.naturalHeight * s;
+  X.fillStyle = "#000";
+  X.fillRect(0, 0, W, H);
+  X.drawImage(img, (W - w) / 2, (H - h) / 2, w, h);
+}
+
+/**
+ * The thumbnail frame: a video's scene file may export THUMB = { at, title, dur?, draw? }. For the last
+ * `dur` seconds (0.1 by default) the frame shows the 3D of time `at` with a big title on top, so that frame
+ * can be picked as the Shorts thumbnail. `title` is "a <em>b</em><br>c"; draw(X, t) adds extras (circles, arrows).
+ * A picture "thumbnail.png|jpg|webp" in the video folder replaces the 3D; the title is still written on top
+ * unless THUMB.imageHasText.
+ * THUMB.lines instead of title: [{ text, kind: "ink" | "banner", size?, color?, em?, tilt? }] stacked from
+ * THUMB.y: "ink" is bold coloured text with a white outline (for light pictures), "banner" white text on a
+ * tilted colour band.
+ */
+function drawThumbLines(TH) {
+  let y = TH.y ?? 150;
+  for (const L of TH.lines) {
+    if (L.y !== undefined) y = L.y; // a line can sit at its own height (e.g. a call-out at the bottom)
+    const size = L.size ?? 112;
+    const line = runs(L.text)[0];
+    const font = `${size}px "Cap"`;
+    X.font = font;
+    // Shrink to fit the width.
+    const w0 = line.reduce((s, [x]) => s + X.measureText(x).width, 0);
+    const fit = Math.min(1, (L.kind === "banner" ? 880 : 960) / w0);
+    const fs = Math.floor(size * fit);
+    const f = `${fs}px "Cap"`;
+    X.save();
+    if (L.kind === "banner") {
+      const w = w0 * fit + 90, h = fs * 1.34;
+      X.translate(540, y + h / 2);
+      X.rotate(L.tilt ?? -0.035);
+      X.shadowColor = "rgba(0,0,0,.35)";
+      X.shadowBlur = 24;
+      X.shadowOffsetY = 10;
+      X.beginPath();
+      X.roundRect(-w / 2, -h / 2, w, h, 26);
+      X.fillStyle = L.color ?? "#e8261c";
+      X.fill();
+      X.shadowColor = "transparent";
+      drawRuns(line, 0, fs * 0.36, f, "#ffffff", L.em ?? "#ffe14a", 10, L.stroke ?? "#7a0d06");
+      y += h + 26;
+    } else {
+      X.shadowColor = "rgba(0,0,0,.22)";
+      X.shadowBlur = 14;
+      X.shadowOffsetY = 6;
+      drawRuns(line, 540, y + fs * 0.92, f, L.color ?? "#0b1d4a", L.em ?? "#e8261c", 18, "#ffffff");
+      y += fs * 1.2;
+    }
+    X.restore();
+  }
+}
+function drawThumb(TH, t) {
+  if (TH.lines) {
+    if (TH.draw) {
+      X.save();
+      TH.draw(X, t);
+      X.restore();
+    }
+    drawThumbLines(TH);
+    return;
+  }
+  const g = X.createLinearGradient(0, 0, 0, 760);
+  g.addColorStop(0, "rgba(8,14,30,.82)");
+  g.addColorStop(0.6, "rgba(8,14,30,.45)");
+  g.addColorStop(1, "rgba(8,14,30,0)");
+  X.fillStyle = g;
+  X.fillRect(0, 0, W, 760);
+  if (TH.draw) {
+    X.save();
+    TH.draw(X, t);
+    X.restore();
+  }
+  const size = TH.size ?? 122, lead = size * 1.12;
+  X.save();
+  X.shadowColor = "rgba(0,0,0,.6)";
+  X.shadowBlur = 26;
+  X.shadowOffsetY = 8;
+  runs(TH.title).forEach((line, i) => drawRuns(line, 540, (TH.y ?? 300) + i * lead, `${size}px "Cap"`, "#ffffff", TH.em ?? "#ffd23c", 18, "#0b1430"));
+  X.restore();
+}
+
 const loadImage = (src) =>
   new Promise((r) => {
     const img = new Image();
@@ -508,6 +625,7 @@ const loadImage = (src) =>
 
 window.__setup = async (tl) => {
   const mod = await import(tl.scenes ?? "/video.js");
+  MOD = mod;
   THEME = makeTheme(mod.theme ?? tl.theme ?? "warm");
   VIGNETTE = vignette(THEME.vignette);
   await Promise.all(
@@ -517,6 +635,8 @@ window.__setup = async (tl) => {
     }),
   );
   HOST = tl.host ? await loadImage("/host.png") : null;
+  THUMB_IMG = tl.thumbImage ? await loadImage(tl.thumbUrl ?? "/thumbnail") : null;
+  await mod.preload?.(tl);
   buildMaterials();
   mod.materials?.({ THREE, T, M, tex, blotch });
   const SCENES = mod.SCENES, GROUP = mod.GROUP ?? {};
@@ -563,20 +683,47 @@ function wrapWords(words, font, max) {
   return out;
 }
 
-window.__frame = (t) => {
+/** Draws frame t onto OUT (the preview shows OUT live; the recorder encodes it). */
+function compose(t) {
   const { groups, caps } = PLAN;
+  // The thumbnail frame (last 0.1 s): a ready picture if the video folder has one, else THUMB's 3D + title.
+  const TH = MOD?.THUMB;
+  const inThumb = t >= PLAN.tl.duration - (TH?.dur ?? 0.1);
+  if (inThumb && THUMB_IMG) {
+    X.setTransform(1, 0, 0, 1, 0, 0);
+    X.globalAlpha = 1;
+    drawCover(THUMB_IMG);
+    // AI pictures spell Tamil badly: the picture comes without text and the title is written on it here.
+    if ((TH?.title || TH?.lines) && !TH.imageHasText) drawThumb({ ...TH, draw: null }, t);
+    return;
+  }
+  const thumb = inThumb && TH;
+  if (thumb) t = TH.at;
   const g = groups.find((x) => t >= x.from && t < x.to) ?? groups[groups.length - 1];
   ui.labels = [];
   ui.draw = [];
   ui.note = null;
   ui.hook = null;
   ui.host = 0;
+  ui.backdrop = null;
   g.scene.update(t);
   renderer.render(g.scene.scene, camera);
   X.setTransform(1, 0, 0, 1, 0, 0);
   X.globalAlpha = 1;
+  // A 2D backdrop behind the 3D (scenes with no background), else black under it.
+  X.fillStyle = "#000";
+  X.fillRect(0, 0, W, H);
+  if (ui.backdrop) {
+    X.save();
+    ui.backdrop(X, t);
+    X.restore();
+  }
   X.drawImage(canvas, 0, 0);
   X.drawImage(VIGNETTE, 0, 0);
+  if (thumb) {
+    drawThumb(TH, t);
+    return;
+  }
   for (const l of ui.labels) drawLabel(l);
   for (const fn of ui.draw) {
     X.save();
@@ -670,38 +817,79 @@ window.__frame = (t) => {
   // Captions: the current chunk, popping in; with word times the word being said takes the "now" colour.
   const ch = caps.find((x) => t >= x.start - 0.05 && t < x.end + 0.12);
   if (ch && !(ui.hook && t < 0.5)) {
+    // Size, line step, top and look come from the theme (cap.size/lead/y/max/width/box).
+    const C = THEME.cap;
+    const size = C.size ?? 80, lead = C.lead ?? 98, top = C.y ?? 1250, max = C.max ?? 860;
     const p = ease(clamp01((t - ch.start + 0.05) / 0.14));
-    const font = '80px "Cap"';
-    const karaoke = THEME.cap.now && ch.words;
-    const lines = karaoke ? wrapWords(ch.words, font, 860) : wrap(ch.text, font, 860);
-    const cy = 1250 + (lines.length * 98) / 2;
+    const font = `${size}px "Cap"`;
+    const karaoke = C.now && ch.words;
+    const lines = karaoke ? wrapWords(ch.words, font, max) : wrap(ch.text, font, max);
+    const cy = top + (lines.length * lead) / 2;
     let now = -1;
     if (karaoke) ch.words.forEach((w, i) => t >= w.s - 0.03 && (now = i));
     X.save();
     X.globalAlpha = p;
     X.translate(500, cy);
-    X.scale(0.9 + 0.1 * p, 0.9 + 0.1 * p);
-    X.shadowColor = "rgba(0,0,0,.55)";
-    X.shadowBlur = 24;
-    X.shadowOffsetY = 8;
+    // pop: a quick overshoot (0.8 → 1.08 → 1) on each new chunk; otherwise a soft grow.
+    const sc = C.pop ? 0.8 + 0.2 * p + 0.16 * Math.sin(p * Math.PI) * (1 - p * 0.5) : 0.94 + 0.06 * p;
+    X.scale(sc, sc);
+    const runsOf = (s) => (karaoke ? s.flatMap((j, n) => (n ? [[" ", false], [ch.words[j].w, j === now]] : [[ch.words[j].w, j === now]])) : [[s, false]]);
+    if (C.box) {
+      // A soft rounded pill behind each line (modern Shorts look).
+      X.font = font;
+      lines.forEach((s, i) => {
+        const w = runsOf(s).reduce((a, [x]) => a + X.measureText(x).width, 0) + size * 0.9;
+        const h = lead - 6;
+        X.beginPath();
+        X.roundRect(-w / 2, -cy + top + i * lead, w, h, h / 2.6);
+        X.fillStyle = C.box;
+        X.fill();
+      });
+    } else {
+      X.shadowColor = "rgba(0,0,0,.55)";
+      X.shadowBlur = 24;
+      X.shadowOffsetY = 8;
+    }
     lines.forEach((s, i) => {
-      const line = karaoke ? s.flatMap((j, n) => (n ? [[" ", false], [ch.words[j].w, j === now]] : [[ch.words[j].w, j === now]])) : [[s, false]];
-      drawRuns(line, 0, -cy + 1250 + 78 + i * 98, font, THEME.cap.ink, THEME.cap.now ?? THEME.cap.ink, 13, THEME.cap.stroke);
+      drawRuns(runsOf(s), 0, -cy + top + i * lead + lead * (C.box ? 0.66 : 0.8), font, C.ink, C.now ?? C.ink, C.width ?? 13, C.stroke);
     });
     X.restore();
   }
-  // Fade through dark at scene changes and at the very end.
+  // The channel's handle (channel.json "watermark"): small and light, bottom right (the user, 2026-12-16);
+  // it travels with the video when it is shared outside YouTube. Not on the thumbnail frame.
+  const wm = PLAN.tl.watermark;
+  if (wm) {
+    X.save();
+    X.globalAlpha = 0.62;
+    X.font = '34px "Pop"';
+    X.textAlign = "right";
+    X.textBaseline = "alphabetic";
+    X.lineJoin = "round";
+    X.lineWidth = 7;
+    X.strokeStyle = "rgba(10,16,34,.55)";
+    X.strokeText(wm, W - 40, H - 52);
+    X.fillStyle = "#ffffff";
+    X.fillText(wm, W - 40, H - 52);
+    X.restore();
+  }
+  // Fade through dark at scene changes (hard cuts in a `cut` theme) and at the very end (not in a loop video:
+  // its last frame runs straight back into its first).
   let fade = 0;
-  for (const x of groups) if (x.from > 0) fade = Math.max(fade, 1 - Math.min(1, Math.abs(t - x.from) / 0.32));
-  fade = Math.max(fade, k(t, PLAN.tl.duration - 0.5, PLAN.tl.duration));
+  if (!THEME.cut) for (const x of groups) if (x.from > 0) fade = Math.max(fade, 1 - Math.min(1, Math.abs(t - x.from) / 0.32));
+  if (!PLAN.tl.loop) fade = Math.max(fade, k(t, PLAN.tl.duration - 0.5, PLAN.tl.duration));
   if (fade > 0.002) {
     X.globalAlpha = ease(fade);
     X.fillStyle = THEME.fade;
     X.fillRect(0, 0, W, H);
     X.globalAlpha = 1;
   }
+};
+window.__frame = (t) => {
+  compose(t);
   return OUT.toDataURL("image/jpeg", 0.93).slice(23);
 };
+window.__draw = (t) => compose(t);
+window.__out = OUT;
 
 export {
   THREE, W, H, V2, V3, canvas, renderer, camera, ENV, X, ui, T, M,

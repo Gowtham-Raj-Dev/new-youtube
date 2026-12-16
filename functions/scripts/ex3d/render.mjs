@@ -2,10 +2,11 @@
  * Renders a 3D Short of any channel: page/ (three.js engine) + the video's scene file in headless
  * Chrome, one frame at a time, into "<video>/3d/video.mp4", then mixes in the voice and music →
  * "<video>/<slug>.mp4". Make timeline.json, voice.wav and music.wav first:
- *   Ulagam Ippo (Gemini voice):  npm run ex-3d-prep -- --v=16
- *   ElevenLabs channels:         node scripts/ex3d/voice.mjs --c=<key> --v=<NN>
+ *   Decrypted Things (the 3D Shorts channel): ex-3d-voice → npm run ex-3d-prep -- --v=NN
+ *   No voice yet:                npm run ex-3d-prep -- --v=NN --draft   (preview only, browser voice)
  *
- *   node scripts/ex3d/render.mjs --c=<key> --v=16                     whole video (--c: Ulagam Ippo when left out)
+ *   node scripts/ex3d/render.mjs --v=NN --preview                     live preview page, every video in a list
+ *   node scripts/ex3d/render.mjs --c=<key> --v=16                     whole video (--c: Decrypted Things when left out)
  *   node scripts/ex3d/render.mjs --c=<key> --v=16 --still=2,12.5,40   a few frames as jpg in 3d/stills
  *   node scripts/ex3d/render.mjs --c=<key> --v=16 --from=10 --to=20   a part only (3d/part.mp4, no audio)
  *
@@ -18,7 +19,7 @@ import http from "node:http";
 import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
-import { FFMPEG, FUNCTIONS, HERE, arg, pickChannel, pickVideo } from "./channels.mjs";
+import { FFMPEG, FUNCTIONS, HERE, VIDEOS, arg, pickChannel, pickVideo, readJson } from "./channels.mjs";
 
 const SITES = path.resolve(FUNCTIONS, "..", "..");
 const THREE_DIR = process.env.THREE_DIR ?? path.join(SITES, "three-d-models", "node_modules", "three");
@@ -27,34 +28,136 @@ const CHROME = process.env.CHROME ?? "C:/Program Files/Google/Chrome/Application
 const puppeteer = createRequire(PUPPETEER_FROM)("puppeteer-core");
 
 const CH = pickChannel();
-const VID = pickVideo(CH);
-const { slug, dir: DIR, out: OUT } = VID;
-const tl = JSON.parse(fs.readFileSync(path.join(OUT, "timeline.json"), "utf8"));
+const PREVIEW = arg("preview");
 const HOST = CH.host ? path.join(CH.dir, CH.host) : null;
+const THUMB_NAMES = ["thumbnail.png", "thumbnail.jpg", "thumbnail.jpeg", "thumbnail.webp"];
+
+/** A video of the channel: folder, timeline (read fresh, so the preview follows edits), thumbnail picture. */
+function videoCtx(no) {
+  const V = pickVideo(CH, ["", "", `--v=${no}`]);
+  const tlFile = path.join(V.out, "timeline.json");
+  const tl = fs.existsSync(tlFile) ? JSON.parse(fs.readFileSync(tlFile, "utf8")) : null;
+  const thumb = THUMB_NAMES.map((f) => path.join(V.dir, f)).find((f) => fs.existsSync(f)) ?? null;
+  return { V, tl, thumb };
+}
+const MAIN = videoCtx(arg("v"));
+const VID = MAIN.V;
+const { slug, dir: DIR, out: OUT } = VID;
+const tl = MAIN.tl;
+if (!tl) throw new Error(`No timeline for ${slug}: run ex-3d-prep first (--draft for a video with no voice yet)`);
 if (!fs.existsSync(VID.scenesFile)) throw new Error(`No scene file ${VID.scenesFile}`);
+// A ready-made thumbnail picture (e.g. made with Gemini) in the video folder: shown for the video's last 0.1 s.
+const THUMB_IMG = MAIN.thumb;
+if (THUMB_IMG) console.log(`thumbnail picture: ${path.basename(THUMB_IMG)}`);
+if (tl.draft && !PREVIEW && !arg("still")) throw new Error(`${slug} has only a DRAFT timeline (no voice yet): record its voice before rendering`);
+
+/** Every video of the channel that has a script (for the preview's video list). */
+function videoList() {
+  const dir = path.join(VIDEOS, CH.key);
+  return fs
+    .readdirSync(dir)
+    .filter((f) => /^\d+\.json$/.test(f))
+    .sort()
+    .map((f) => {
+      const no = f.replace(".json", "");
+      const s = readJson(path.join(dir, f));
+      let state = "script";
+      try {
+        const c = videoCtx(no);
+        state = !c.tl ? "script" : c.tl.draft ? "draft" : "voice";
+        if (fs.existsSync(path.join(c.V.dir, `${c.V.slug}.mp4`))) state = "rendered";
+      } catch {}
+      return { no, title: s.title, scene: fs.existsSync(path.join(dir, `${no}.js`)), state };
+    });
+}
 
 // ── A tiny static server for the page, three.js, the fonts, the video's scene file and the host picture.
+// In the preview, "?v=NN" on the page and its files picks any video of the channel.
 const PAGE_FILES = new Set(["core.js", "util.js", "materials.js"]);
-const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".ttf": "font/ttf", ".png": "image/png" };
+const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".ttf": "font/ttf", ".png": "image/png", ".glb": "model/gltf-binary", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp" };
 const server = http.createServer((req, res) => {
-  const url = decodeURIComponent(req.url.split("?")[0]);
+  const [rawPath, query = ""] = req.url.split("?");
+  const url = decodeURIComponent(rawPath);
+  const qv = new URLSearchParams(query).get("v");
+  let ctx = MAIN;
+  if (PREVIEW && qv && qv.padStart(2, "0") !== VID.no) {
+    try {
+      ctx = videoCtx(qv);
+    } catch (e) {
+      res.writeHead(404).end(String(e.message));
+      return;
+    }
+  } else if (PREVIEW) ctx = videoCtx(VID.no); // fresh timeline after a new prep
   let file = null;
   if (url === "/") file = path.join(HERE, "page", "index.html");
   else if (PAGE_FILES.has(url.slice(1))) file = path.join(HERE, "page", url.slice(1));
-  else if (url === "/video.js") file = VID.scenesFile;
+  else if (url === "/video.js") file = ctx.V.scenesFile;
   else if (url.startsWith("/kit/")) file = path.join(HERE, "kit", path.basename(url));
+  else if (url.startsWith("/assets/") && !url.includes("..")) file = path.join(HERE, "assets", url.slice(8));
   else if (url === "/host.png" && HOST) file = HOST;
-  else if (url.startsWith("/three/")) file = path.join(THREE_DIR, url.slice(7));
+  else if (url === "/thumbnail" && ctx.thumb) file = ctx.thumb;
+  // Preview mode: the player page, its settings, the audio and the video list.
+  else if (url === "/preview") file = path.join(HERE, "page", "preview.html");
+  else if (url === "/voice.wav" || url === "/music.wav") file = path.join(ctx.V.out, url.slice(1));
+  else if (url === "/videos.json") {
+    res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" });
+    res.end(JSON.stringify({ channel: CH.name, current: ctx.V.no, videos: videoList() }));
+    return;
+  } else if (url === "/preview.json") {
+    res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" });
+    if (!ctx.tl) {
+      res.end(JSON.stringify({ error: `${ctx.V.slug}: no timeline yet (run ex-3d-prep --draft)`, no: ctx.V.no }));
+      return;
+    }
+    const v = `?v=${ctx.V.no}`;
+    res.end(
+      JSON.stringify({
+        no: ctx.V.no,
+        tl: { ...ctx.tl, theme: CH.theme, host: !!HOST, thumbImage: !!ctx.thumb, watermark: CH.watermark ?? null, scenes: `/video.js${v}`, thumbUrl: `/thumbnail${v}` },
+        audio: { voice: `/voice.wav${v}`, music: `/music.wav${v}` },
+        title: `${CH.name} · ${ctx.V.slug}`,
+        script: ctx.V.script,
+      }),
+    );
+    return;
+  } else if (url.startsWith("/three/")) file = path.join(THREE_DIR, url.slice(7));
   else if (url.startsWith("/fonts/")) file = path.join(FUNCTIONS, "assets", "fonts", path.basename(url));
   if (!file || !fs.existsSync(file)) {
     res.writeHead(404).end();
     return;
   }
-  res.writeHead(200, { "content-type": TYPES[path.extname(file)] ?? "application/octet-stream" });
+  const type = TYPES[path.extname(file)] ?? (file.endsWith(".wav") ? "audio/wav" : "application/octet-stream");
+  // No caching, so a reload of the preview always shows the latest scene file. Byte ranges for the audio
+  // (the browser needs them to seek).
+  const size = fs.statSync(file).size;
+  const m = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range ?? "");
+  if (m) {
+    const start = m[1] ? Number(m[1]) : Math.max(0, size - Number(m[2]));
+    const end = m[1] && m[2] ? Math.min(size - 1, Number(m[2])) : size - 1;
+    res.writeHead(206, { "content-type": type, "cache-control": "no-store", "accept-ranges": "bytes", "content-range": `bytes ${start}-${end}/${size}`, "content-length": end - start + 1 });
+    fs.createReadStream(file, { start, end }).pipe(res);
+    return;
+  }
+  res.writeHead(200, { "content-type": type, "cache-control": "no-store", "accept-ranges": "bytes", "content-length": size });
   fs.createReadStream(file).pipe(res);
 });
-await new Promise((r) => server.listen(0, "127.0.0.1", r));
+await new Promise((r) => server.listen(PREVIEW ? Number(arg("port") ?? 5177) : 0, "127.0.0.1", r));
 const PORT = server.address().port;
+
+// ── Preview: watch the video live in the browser (voice + music, scrub, scene jumps, every video of the
+// channel in a list) before rendering. Opens in Microsoft Edge: it has the free Tamil voice the preview uses
+// for DRAFT videos (no recorded voice yet).
+//   node scripts/ex3d/render.mjs --c=<key> --v=01 --preview      (Ctrl+C to stop; reload the page after edits)
+if (PREVIEW) {
+  const url = `http://127.0.0.1:${PORT}/preview?v=${VID.no}`;
+  console.log(`preview: ${url}  (reload after editing the scene file; Ctrl+C to stop)`);
+  const edge = "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe";
+  if (!arg("no-open")) {
+    if (fs.existsSync(edge)) spawn(edge, [url], { detached: true, stdio: "ignore" }).unref();
+    else spawn("cmd", ["/c", "start", "", url], { detached: true, stdio: "ignore" }).unref();
+  }
+  await new Promise(() => {});
+}
 
 const profile = fs.mkdtempSync(path.join(os.tmpdir(), "ex3d-chrome-"));
 const browser = await puppeteer.launch({
@@ -70,7 +173,7 @@ await page.setViewport({ width: 1080, height: 1920, deviceScaleFactor: 1 });
 const cdp = await page.createCDPSession();
 page.on("pageerror", (e) => console.error("page error:", String(e.message ?? e).split("\n")[0]));
 page.on("console", (m) => {
-  if (m.type() === "error" || m.type() === "warning") console.log(`page ${m.type()}:`, m.text().slice(0, 200));
+  if (m.type() === "error" || m.type() === "warning" || m.type() === "warn") console.log(`page ${m.type()}:`, m.text().slice(0, 200));
 });
 await page.goto(`http://127.0.0.1:${PORT}/`);
 await page.waitForFunction("window.__ready === true", { timeout: 120_000 });
@@ -80,7 +183,7 @@ const gpu = await page.evaluate(() => {
   return ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : "?";
 });
 console.log(`${CH.name} · ${slug}: ${tl.duration} s · WebGL: ${gpu}`);
-const plan = await page.evaluate((t) => window.__setup(t), { ...tl, theme: CH.theme, host: !!HOST, scenes: "/video.js" });
+const plan = await page.evaluate((t) => window.__setup(t), { ...tl, theme: CH.theme, host: !!HOST, thumbImage: !!THUMB_IMG, watermark: CH.watermark ?? null, scenes: "/video.js" });
 console.log(plan.join("\n"));
 
 const timing = { draw: 0, shot: 0, n: 0 };

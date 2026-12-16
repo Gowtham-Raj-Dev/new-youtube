@@ -31,9 +31,9 @@ export function channels() {
     .map((d) => ({ ...readJson(path.join(CHANNELS, d.name, "channel.json")), dir: path.join(CHANNELS, d.name) }));
 }
 
-/** --c=<key or folder name>, Ulagam Ippo when left out. */
+/** --c=<key or folder name>, Decrypted Things when left out (the 3D Shorts channel; Ulagam Ippo makes no more 3D Shorts). */
 export function pickChannel(argv = process.argv) {
-  const want = String(arg("c", argv) ?? "ulagam-ippo").toLowerCase();
+  const want = String(arg("c", argv) ?? "decrypted-things").toLowerCase();
   const all = channels();
   const ch = all.find((c) => c.key === want || path.basename(c.dir).toLowerCase() === want);
   if (!ch) throw new Error(`No channel "${want}". Channels: ${all.map((c) => c.key).join(", ")}`);
