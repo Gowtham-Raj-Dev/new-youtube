@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Decrypted Things channel art, drawn in code (re-run after tweaks):
  *   node scripts/ex3d/brand-decrypted.mjs
  * → Channels/Decrypted Things/branding/logo.png (800×800 profile picture, shown as a circle)
@@ -100,18 +100,67 @@ function box(X, cx, cy, s) {
   poly(X, [Lt, Ft, Rt, Bt], null, NAVY, lw);
 }
 
-// The logo itself is the realistic 3D render (brand-mark-3d.mjs → logo.png + mark.png); the banner uses
-// that same 3D box (mark.png) when it exists, else the flat drawing.
+// The 3D box (brand-mark-3d.mjs → mark.png, transparent 1600 px). Its real edges come from the alpha channel.
 const MARK = path.join(OUT, "mark.png");
-const mark = fs.existsSync(MARK) ? await loadImage(MARK) : null;
+if (!fs.existsSync(MARK)) throw new Error("Run brand-mark-3d.mjs first (it makes mark.png)");
+const mark = await loadImage(MARK);
+const mb = (() => {
+  const c = createCanvas(mark.width, mark.height), X = c.getContext("2d");
+  X.drawImage(mark, 0, 0);
+  const d = X.getImageData(0, 0, mark.width, mark.height).data;
+  let x0 = mark.width, y0 = mark.height, x1 = 0, y1 = 0;
+  for (let y = 0; y < mark.height; y += 2) for (let x = 0; x < mark.width; x += 2) {
+    if (d[(y * mark.width + x) * 4 + 3] > 40) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  }
+  return { x0, y0, w: x1 - x0, h: y1 - y0 };
+})();
+/** Draws the box so its visible part is h px tall with its top-left at (x, y); returns its width. */
+const drawMark = (X, x, y, h) => {
+  const s = h / mb.h;
+  X.drawImage(mark, x - mb.x0 * s, y - mb.y0 * s, mark.width * s, mark.height * s);
+  return mb.w * s;
+};
+/** The same background as the 3D logo render: royal blue in the middle to deep navy. */
+function bg3d(X, w, h, cx, cy, R) {
+  const g = X.createRadialGradient(cx, cy, 0, cx, cy, R);
+  g.addColorStop(0, "#2556e6");
+  g.addColorStop(0.38, "#163196");
+  g.addColorStop(0.7, "#0b1a55");
+  g.addColorStop(1, "#060d2b");
+  X.fillStyle = g;
+  X.fillRect(0, 0, w, h);
+}
+const outlined = (X, s, x, y, font, fill, lw) => {
+  X.font = font;
+  X.lineJoin = "round";
+  X.strokeStyle = NAVY;
+  X.lineWidth = lw;
+  X.strokeText(s, x, y);
+  X.fillStyle = fill;
+  X.fillText(s, x, y);
+};
 
-// ── Banner 2560×1440 (safe area: x 507–2053, y 508–931).
+// ── Logo 1600×1600 with the name (YouTube shows it as a circle: all inside the circle).
+{
+  const S = 1600, c = createCanvas(S, S), X = c.getContext("2d");
+  bg3d(X, S, S, S / 2, S * 0.42, S * 0.77);
+  const bh = 720, bw = mb.w * (bh / mb.h);
+  drawMark(X, S / 2 - bw / 2, 170, bh);
+  X.textAlign = "center";
+  X.textBaseline = "alphabetic";
+  outlined(X, "Decrypted", S / 2, 1105, '170px "Pop"', "#ffffff", 26);
+  outlined(X, "Things", S / 2, 1275, '170px "Pop"', YEL, 26);
+  fs.writeFileSync(path.join(OUT, "logo.png"), c.toBuffer("image/png"));
+}
+
+// ── Banner 2560×1440. Desktop shows only the middle 2560×423 strip, phones the middle 1546×423:
+// everything sits in x 507–2053, y 508–931.
 {
   const W = 2560, H = 1440, c = createCanvas(W, H), X = c.getContext("2d");
-  backdrop(X, W, H, W / 2, H / 2);
+  bg3d(X, W, H, W / 2, H / 2, W * 0.62);
   // A faint isometric grid, like a blueprint.
   X.save();
-  X.strokeStyle = "rgba(255,255,255,0.05)";
+  X.strokeStyle = "rgba(255,255,255,0.045)";
   X.lineWidth = 2;
   const step = 90, k = Math.tan(Math.PI / 6);
   for (let x = -H; x < W + H; x += step) {
@@ -120,30 +169,43 @@ const mark = fs.existsSync(MARK) ? await loadImage(MARK) : null;
   }
   X.restore();
 
-  if (mark) X.drawImage(mark, 470, 520, 400, 400); // 1600 px render, the box fills its middle
-  else box(X, 700, 730, 118);
+  const NAME = 120, TAG = 46;
+  const tagline = "தினமும் பாக்குற விஷயங்களோட ரகசியம் · 3D-ல";
+  const pill = "3D EXPLAINERS · தமிழில்";
+  X.font = `${NAME}px "Pop"`;
+  const wName = X.measureText("Decrypted Things").width, wDec = X.measureText("Decrypted ").width;
+  X.font = `${TAG}px "Cap"`;
+  const wTag = X.measureText(tagline).width;
+  const bh = 400, bw = mb.w * (bh / mb.h), gap = 60;
+  const textW = Math.max(wName, wTag);
+  const x0 = Math.round(W / 2 - (bw + gap + textW) / 2);
+  // A soft light behind the box so it stands out.
+  const bx = x0 + bw / 2, by = 520 + bh / 2;
+  const halo = X.createRadialGradient(bx, by, 0, bx, by, bh * 0.85);
+  halo.addColorStop(0, "rgba(120,170,255,0.35)");
+  halo.addColorStop(1, "rgba(120,170,255,0)");
+  X.fillStyle = halo;
+  X.fillRect(bx - bh, by - bh, bh * 2, bh * 2);
+  drawMark(X, x0, 520, bh);
 
-  const text = (s, x, y, font, fill, lw) => {
-    X.font = font;
-    X.lineJoin = "round";
-    X.strokeStyle = NAVY;
-    X.lineWidth = lw;
-    X.strokeText(s, x, y);
-    X.fillStyle = fill;
-    X.fillText(s, x, y);
-  };
-  X.textBaseline = "alphabetic";
+  const tx = x0 + bw + gap;
   X.textAlign = "left";
-  const x0 = 870;
-  X.font = '112px "Pop"';
-  const wDec = X.measureText("Decrypted ").width;
-  text("Decrypted ", x0, 735, '112px "Pop"', "#ffffff", 18);
-  text("Things", x0 + wDec, 735, '112px "Pop"', YEL, 18);
-  text("தினமும் பாக்குற விஷயங்களோட ரகசியம் · 3D-ல", x0 + 6, 820, '46px "Cap"', "#e8eeff", 10);
-  // Check: everything inside the safe area (x 507–2053).
-  X.font = '112px "Pop"';
-  const right = Math.max(x0 + X.measureText("Decrypted Things").width, (X.font = '46px "Cap"', x0 + 6 + X.measureText("தினமும் பாக்குற விஷயங்களோட ரகசியம் · 3D-ல").width));
-  if (right > 2053) console.warn(`banner text ends at x=${Math.round(right)}, past the safe area`);
+  X.textBaseline = "alphabetic";
+  // Pill above the name.
+  X.font = '36px "Pop", "Cap"';
+  const pw = X.measureText(pill).width + 56;
+  X.fillStyle = YEL;
+  X.beginPath();
+  X.roundRect(tx + 4, 585, pw, 62, 31);
+  X.fill();
+  X.fillStyle = NAVY;
+  X.font = '36px "Pop", "Cap"';
+  X.fillText(pill, tx + 32, 628);
+  outlined(X, "Decrypted ", tx, 790, `${NAME}px "Pop"`, "#ffffff", 20);
+  outlined(X, "Things", tx + wDec, 790, `${NAME}px "Pop"`, YEL, 20);
+  outlined(X, tagline, tx + 6, 880, `${TAG}px "Cap"`, "#e8eeff", 10);
+  const right = tx + textW;
+  if (x0 < 507 || right > 2053) console.warn(`banner content spans x ${x0}–${Math.round(right)}, past the safe area 507–2053`);
   fs.writeFileSync(path.join(OUT, "banner.png"), c.toBuffer("image/png"));
 }
-console.log(`banner.png → ${OUT}`);
+console.log(`logo.png + banner.png → ${OUT}`);

@@ -3,7 +3,7 @@
  *   node scripts/ex3d/locked.mjs node scripts/ex3d/brand-mark-3d.mjs
  * The design the user picked: an open yellow box (navy inside, keyhole on the front, lid hinged open at
  * the back) with light beams coming out — a thing opened up, decrypted. Now glossy, lit and real.
- * → Channels/Decrypted Things/branding/logo.png (1600×1600 on the navy background, YouTube shows it as a circle)
+ * → Channels/Decrypted Things/branding/logo-3d.png (1600×1600 on the navy background, no text)
  *   and mark.png (the same box on a transparent background, for the banner: brand-decrypted.mjs).
  */
 import fs from "node:fs";
@@ -186,10 +186,10 @@ try {
   await p.setViewport({ width: SIZE, height: SIZE, deviceScaleFactor: 2 });
   await p.goto(`http://127.0.0.1:${server.address().port}/`);
   await p.waitForFunction(() => window.__done, { timeout: 60000 });
-  await p.screenshot({ path: path.join(OUT, "logo.png") });
+  await p.screenshot({ path: path.join(OUT, "logo-3d.png") });
   await p.evaluate(() => (document.body.className = "clear"));
   await p.screenshot({ path: path.join(OUT, "mark.png"), omitBackground: true });
-  console.log(`logo.png + mark.png → ${OUT}`);
+  console.log(`logo-3d.png + mark.png → ${OUT}`);
 } finally {
   await browser.close();
   server.close();
