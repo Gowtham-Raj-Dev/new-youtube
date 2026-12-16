@@ -12,7 +12,9 @@
  */
 import { closeSync, existsSync, mkdtempSync, openSync, readFileSync, readSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
+import { spawnSync } from "node:child_process";
+import ffmpegPath from "ffmpeg-static";
 import { applicationDefault, initializeApp } from "firebase-admin/app";
 import { getFirestore } from "firebase-admin/firestore";
 import { COLLECTIONS, fitYoutubeTags } from "@shortflow/shared";
@@ -20,7 +22,23 @@ import { CHANNEL_DIR } from "../src/explainer/explainer";
 import { decrypt } from "../src/lib/crypto";
 
 const PROJECT = "fir-4b5dc";
-const VIDEOS = join(CHANNEL_DIR, "Videos");
+/**
+ * --c=<channel key> (Channels/<name>/channel.json "key"), e.g. decrypted-things: that channel's videos,
+ * each folder being one Short ("NN name.mp4" + "NN name.txt" + thumbnail.png). Ulagam Ippo's Shorts/ by default.
+ */
+const CHANNEL = (() => {
+  const key = process.argv.find((a) => a.startsWith("--c="))?.slice(4);
+  if (!key) return { videos: join(CHANNEL_DIR, "Videos"), name: "Ulagam Ippo", match: /ulagam/i, shortsFolder: true };
+  const channels = resolve(CHANNEL_DIR, "..");
+  const dir = readdirSync(channels).find((d) => {
+    const file = join(channels, d, "channel.json");
+    return existsSync(file) && JSON.parse(readFileSync(file, "utf8").replace(/^﻿/, "")).key === key;
+  });
+  if (!dir) throw new Error(`No channel with key "${key}"`);
+  const name = JSON.parse(readFileSync(join(channels, dir, "channel.json"), "utf8").replace(/^﻿/, "")).name as string;
+  return { videos: join(channels, dir, "Videos"), name, match: new RegExp(name.replace(/\s+/g, "\\s*"), "i"), shortsFolder: false };
+})();
+const VIDEOS = CHANNEL.videos;
 const IST_OFFSET_MS = 5.5 * 3600 * 1000;
 /** Small pieces with a long wait: the uplink here can be very slow. Multiple of 256 KiB. */
 const CHUNK = 2 * 1024 * 1024;
@@ -132,7 +150,7 @@ async function main() {
 
   const name = readdirSync(VIDEOS).find((f) => f === folderArg || f.startsWith(`${folderArg} `));
   if (!name) throw new Error(`No video folder ${folderArg} in ${VIDEOS}`);
-  const dir = join(VIDEOS, name, "Shorts");
+  const dir = CHANNEL.shortsFolder ? join(VIDEOS, name, "Shorts") : join(VIDEOS, name);
   const doneFile = join(dir, "youtube.json");
   const done: Record<string, { videoId: string; url: string; title: string; publishAt: string; uploadedAt: string }> = existsSync(doneFile) ? JSON.parse(readFileSync(doneFile, "utf8")) : {};
 
@@ -178,10 +196,10 @@ async function main() {
   const gToken = (await credential.getAccessToken()).access_token;
   const db = getFirestore();
 
-  // The Ulagam Ippo channel's connection in the app.
+  // The channel's connection in the app.
   const connections = await db.collection(COLLECTIONS.youtubeConnections).where("status", "==", "connected").get();
-  const conn = connections.docs.find((c) => /ulagam/i.test(`${c.get("channelTitle")} ${c.get("channelHandle")}`));
-  if (!conn) throw new Error(`Ulagam Ippo isn't connected in the app. Connected: ${connections.docs.map((c) => c.get("channelTitle")).join(", ")}`);
+  const conn = connections.docs.find((c) => CHANNEL.match.test(`${c.get("channelTitle")} ${c.get("channelHandle")}`));
+  if (!conn) throw new Error(`${CHANNEL.name} isn't connected in the app. Connected: ${connections.docs.map((c) => c.get("channelTitle")).join(", ")}`);
 
   const secret = async (id: string) =>
     Buffer.from((await gcp(gToken, `https://secretmanager.googleapis.com/v1/projects/${PROJECT}/secrets/${id}/versions/latest:access`)).payload.data, "base64").toString("utf8").trim();
@@ -203,7 +221,7 @@ async function main() {
   const me = await gcp(yt, "https://www.googleapis.com/youtube/v3/channels?part=snippet,contentDetails&mine=true");
   const channel = me.items?.[0];
   console.log(`channel: ${channel?.snippet?.title} (${channel?.id})`);
-  if (!/ulagam/i.test(String(channel?.snippet?.title))) throw new Error("That isn't the Ulagam Ippo channel.");
+  if (!CHANNEL.match.test(String(channel?.snippet?.title))) throw new Error(`That isn't the ${CHANNEL.name} channel.`);
   const uploads = channel?.contentDetails?.relatedPlaylists?.uploads;
   if (uploads) {
     const recent = await gcp(yt, `https://www.googleapis.com/youtube/v3/playlistItems?part=snippet,status&maxResults=10&playlistId=${uploads}`);
@@ -227,6 +245,17 @@ async function main() {
     done[p.mp4] = { videoId, url: `https://youtube.com/shorts/${videoId}`, title: p.title, publishAt: new Date(slots[i]).toISOString(), uploadedAt: new Date().toISOString() };
     writeFileSync(doneFile, JSON.stringify(done, null, 2));
     console.log(`  uploaded → https://youtube.com/shorts/${videoId} · scheduled Public ${ist(slots[i])} IST`);
+    // Its own thumbnail, when the folder has one (YouTube allows it only on phone-verified channels).
+    if (existsSync(join(dir, "thumbnail.png"))) {
+      const jpg = join(mkdtempSync(join(tmpdir(), "yt-thumb-")), "thumbnail.jpg");
+      spawnSync(ffmpegPath as unknown as string, ["-hide_banner", "-loglevel", "error", "-y", "-i", join(dir, "thumbnail.png"), "-q:v", "3", jpg]);
+      const res = await fetch(`https://www.googleapis.com/upload/youtube/v3/thumbnails/set?videoId=${videoId}&uploadType=media`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${yt}`, "Content-Type": "image/jpeg" },
+        body: new Uint8Array(readFileSync(jpg)),
+      }).catch((e) => ({ ok: false, status: 0, text: async () => String(e) }) as const);
+      console.log(res.ok ? "  thumbnail set" : `  thumbnail not set (${res.status} ${(await res.text()).slice(0, 160)})`);
+    }
   }
 }
 
