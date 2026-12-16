@@ -45,3 +45,7 @@ web/public/downloads/
 /Channels/Ulagam Ippo/**/*.mp4
 /Channels/Ulagam Ippo/**/*.pcm
 /Channels/Ulagam Ippo/**/*.wav
+
+# 3D renderer test frames (local only)
+/Channels/**/3d/stills/
+/Channels/**/3d/voice/

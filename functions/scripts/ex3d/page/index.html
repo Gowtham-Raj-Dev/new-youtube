@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="ta">
+<head>
+<meta charset="utf-8" />
+<title>ex3d</title>
+<style>
+  @font-face { font-family: "Cap"; src: url(/fonts/MuktaMalar-ExtraBold.ttf); }
+  @font-face { font-family: "Lab"; src: url(/fonts/HindMadurai-Bold.ttf); }
+  @font-face { font-family: "Head"; src: url(/fonts/NotoSerifTamil-ExtraBold.ttf); }
+  @font-face { font-family: "Pop"; src: url(/fonts/Poppins-ExtraBold.ttf); }
+  html, body { margin: 0; width: 1080px; height: 1920px; overflow: hidden; background: #000; }
+  #c { position: absolute; left: 0; top: 0; width: 1080px; height: 1920px; }
+  /* The overlay is drawn on a 2D canvas in scene.js now; these elements only hold the host picture. */
+  #ui { position: absolute; inset: 0; pointer-events: none; overflow: hidden; display: none; }
+  /* A soft film vignette over everything. */
+  #vig { position: absolute; inset: 0; background: radial-gradient(ellipse 85% 70% at 50% 45%, rgb(0 0 0 / 0) 55%, rgb(20 8 0 / .55) 100%); }
+  #fade { position: absolute; inset: 0; background: #0b0603; opacity: 0; }
+  /* Item chip at the top: "1 / 4 · மண் பானை". */
+  #chip { position: absolute; left: 50%; top: 250px; transform: translateX(-50%); display: flex; align-items: center; gap: 18px;
+    padding: 14px 34px 16px; border-radius: 60px; background: rgb(24 14 6 / .62); border: 2px solid rgb(240 190 90 / .75);
+    color: #fbe7bf; font: 44px "Head"; white-space: nowrap; opacity: 0; backdrop-filter: blur(6px); }
+  #chip b { font: 34px "Pop"; color: #f0b44c; letter-spacing: 1px; }
+  /* Big chapter title when an item starts. */
+  #title { position: absolute; left: 0; right: 0; top: 470px; text-align: center; opacity: 0; }
+  #title .no { font: 46px "Pop"; color: #f0b44c; letter-spacing: 6px; }
+  #title .name { font: 150px/1.15 "Head"; color: #fff6e2; text-shadow: 0 6px 30px rgb(0 0 0 / .65), 0 0 2px #000; }
+  /* Hook words in the middle. */
+  #hook { position: absolute; left: 60px; right: 60px; top: 430px; text-align: center; font: 112px/1.2 "Cap"; color: #fff;
+    -webkit-text-stroke: 14px #1a0d04; paint-order: stroke fill; opacity: 0; }
+  #hook em { font-style: normal; color: #ffc93c; }
+  /* Captions. */
+  #cap { position: absolute; left: 70px; right: 150px; top: 1250px; text-align: center; font: 80px/1.22 "Cap"; color: #fff;
+    -webkit-text-stroke: 13px #140a03; paint-order: stroke fill; text-shadow: 0 8px 24px rgb(0 0 0 / .55); }
+  #cap span { display: inline-block; }
+  /* Labels pinned to the 3D world. */
+  .lab { position: absolute; display: flex; flex-direction: column; align-items: center; transform: translate(-50%, -100%); opacity: 0; }
+  .lab .pill { padding: 12px 28px 14px; border-radius: 22px; background: rgb(255 248 232 / .94); color: #3a1c08; font: 46px "Lab";
+    white-space: nowrap; box-shadow: 0 10px 30px rgb(0 0 0 / .35); border: 3px solid #e2a23b; }
+  .lab .pill.cool { background: rgb(226 244 255 / .95); border-color: #3e9be0; color: #0c3555; }
+  .lab .pill.hot { background: rgb(255 236 224 / .95); border-color: #e8662c; color: #5a1a04; }
+  .lab .stem { width: 4px; height: 70px; background: linear-gradient(#e2a23b, rgb(226 162 59 / .2)); }
+  .lab .dot { width: 22px; height: 22px; border-radius: 50%; background: #ffd27a; border: 4px solid #3a1c08; margin-top: -4px; }
+  /* A note in the middle of the frame (no anchor). */
+  #note { position: absolute; left: 50%; top: 1060px; transform: translateX(-50%); padding: 18px 40px 22px; border-radius: 26px;
+    background: rgb(24 14 6 / .72); border: 3px solid rgb(240 190 90 / .8); color: #fff3d6; font: 54px "Lab"; white-space: nowrap; opacity: 0; }
+  #note em { font-style: normal; color: #7fd0ff; }
+  /* Right corner, above the Shorts like/comment buttons (they start near y 1080). */
+  #host { position: absolute; right: 30px; top: 700px; width: 330px; opacity: 0; filter: drop-shadow(0 16px 30px rgb(0 0 0 / .5)); }
+</style>
+<script type="importmap">{ "imports": { "three": "/three/build/three.module.js", "three/addons/": "/three/examples/jsm/" } }</script>
+</head>
+<body>
+<canvas id="c" width="1080" height="1920"></canvas>
+<div id="ui">
+  <div id="vig"></div>
+  <div id="labs"></div>
+  <img id="host" src="/host.png" alt="" />
+  <div id="hook"></div>
+  <div id="title"><div class="no"></div><div class="name"></div></div>
+  <div id="chip"><b></b><span></span></div>
+  <div id="note"></div>
+  <div id="cap"></div>
+  <div id="fade"></div>
+</div>
+<script type="module" src="/scene.js"></script>
+</body>
+</html>
