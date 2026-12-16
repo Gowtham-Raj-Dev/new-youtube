@@ -558,10 +558,30 @@ function drawCover(img, TH = {}) {
  * THUMB.y: "ink" is bold coloured text with a white outline (for light pictures), "banner" white text on a
  * tilted colour band.
  */
+/** A thumbnail line's height on the frame (the same fit-to-width as the drawing below). */
+function thumbLineHeight(L) {
+  const size = L.size ?? 112;
+  X.font = `${size}px "Cap"`;
+  const w0 = runs(L.text)[0].reduce((s, [x]) => s + X.measureText(x).width, 0);
+  const fs = Math.floor(size * Math.min(1, (L.kind === "banner" ? 880 : 960) / w0));
+  return L.kind === "banner" ? fs * 1.34 + 26 : fs * 1.2;
+}
 function drawThumbLines(TH) {
+  // Centred by default (the user, 2026-12-16): all the lines as one block in the middle of the frame, a
+  // call-out (a line with its own y) just below the title with a little gap. THUMB.center: false = the old
+  // top title + bottom call-out.
+  const center = TH.center ?? true;
+  const gap = 40;
   let y = TH.y ?? 150;
-  for (const L of TH.lines) {
-    if (L.y !== undefined) y = L.y; // a line can sit at its own height (e.g. a call-out at the bottom)
+  if (center) {
+    const total = TH.lines.reduce((s, L, i) => s + thumbLineHeight(L) + (i && L.y !== undefined ? gap : 0), 0);
+    y = Math.round((TH.centerY ?? H * 0.5) - total / 2);
+  }
+  for (const [i, L] of TH.lines.entries()) {
+    if (L.y !== undefined) {
+      if (center) y += i ? gap : 0;
+      else y = L.y; // a line can sit at its own height (e.g. a call-out at the bottom)
+    }
     const size = L.size ?? 112;
     const line = runs(L.text)[0];
     const font = `${size}px "Cap"`;
