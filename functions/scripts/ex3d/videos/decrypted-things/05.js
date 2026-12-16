@@ -1,1130 +1,951 @@
 /**
- * Decrypted Things 05 "Train Wheels Turning": a train has no steering, so how does it take a curve?
- * Told as a build-it story: two flat wheels on one solid axle → on a curve the outer rail is longer but
- * both wheels turn together → they skid and squeal → a flange on the inside rubs the rail and wears →
- * the real trick: cone-shaped treads (big inside, small outside) → on the curve the wheelset shifts
- * outward, the outer wheel rolls on a big circle, the inner on a small one → it steers itself → the
- * paper-cup demo → the flange is only a backup (loops back to the first frame).
- *
- * Sets: a toy coach on a curved track (hook, ask, outro), a wheelset on the track (build, curve, skid,
- * flange, cone, roll, backup) and two glued paper cups on a wooden table track (cups).
- * The taper is drawn far steeper than the real one (about 1 in 20), so it reads on a phone.
+ * Decrypted Things 06 "Tube Light Blink": why a tube light blinks two or three times before it lights.
+ * Build-it story on a blue circuit board: a plain glass tube with gas, straight to a switch: nothing →
+ * a filament at each end warms up: still nothing → a choke (copper coil): cut its current and it kicks a
+ * big voltage → an arc → who cuts it? the starter (a strip that bends shut, then springs open) → the miss:
+ * it closes and tries again (the blink) → inside, mercury vapour gives UV, the white coating turns it into
+ * light → once lit the choke keeps the current in check.
+ * Hook/outro: a real upright tube fitting on a home wall blinking on, a red ring on its starter (the loop).
  */
 import { THREE, V3, ui, camera, W, H, clamp01, ease, lerp, k, win, fract, hash, sky, lights, box, dots, setDot, glide } from "/core.js";
-import { cross, tick, arrow, sparkles, nameTag } from "/kit/icons.js";
+import { cross, tick, arrow, sparkles } from "/kit/icons.js";
 
 // ───────────── helpers ─────────────
-/** A time `f` (0-1) of the way through the group's i-th line. */
 const at = (c, i, f) => c.s(i) + (c.e(i) - c.s(i)) * f;
-/** A world point → 2D frame pixels (call after the camera is set). */
 const screen = (v) => {
   const p = v.clone().project(camera);
   return { x: ((p.x + 1) / 2) * W, y: ((1 - p.y) / 2) * H };
 };
 const std = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.55, metalness: 0, ...o });
-const UP = new V3(0, 1, 0);
-const GEO = new Map();
-/** A geometry made once and cached by key. */
-const geo = (key, make) => {
-  if (!GEO.has(key)) GEO.set(key, make());
-  return GEO.get(key);
-};
-function mesh(g, m, shadow = true) {
-  const o = new THREE.Mesh(g, m);
-  o.castShadow = o.receiveShadow = shadow;
-  return o;
-}
-/** A canvas texture (repeat wrapping, sRGB). */
-function canvasTex(w, h, draw, repeat = [1, 1]) {
-  const c = document.createElement("canvas");
-  c.width = w;
-  c.height = h;
-  const g = c.getContext("2d");
-  draw(g, w, h);
-  const t = new THREE.CanvasTexture(c);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.repeat.set(...repeat);
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 8;
-  return t;
-}
-/** Speckles: n little marks in the given colours, placed by hash (deterministic). */
-function speckle(g, w, h, n, colors, rMin, rMax, seed, round = true) {
-  for (let i = 0; i < n; i++) {
-    g.fillStyle = colors[Math.floor(hash(i, seed) * colors.length)];
-    const x = hash(i, seed + 1) * w, y = hash(i, seed + 2) * h, r = rMin + hash(i, seed + 3) * (rMax - rMin);
-    if (round) {
-      g.beginPath();
-      g.arc(x, y, r, 0, 7);
-      g.fill();
-    } else g.fillRect(x, y, r * 0.5, r * 1.6);
-  }
-}
+const basic = (color, o = {}) => new THREE.MeshBasicMaterial({ color, ...o });
+const HIDE = (m, i) => setDot(m, i, 0, -99, 0, 0.0001);
 
 let MAT = null;
-/** Materials, made once. */
 function mats() {
   if (MAT) return MAT;
-  const grass = canvasTex(256, 256, (g, w, h) => {
-    g.fillStyle = "#8fd06c";
-    g.fillRect(0, 0, w, h);
-    speckle(g, w, h, 900, ["#7cc15c", "#a3dd7f", "#86c964", "#9bd676"], 2, 5, 11, false);
-  }, [40, 40]);
-  const gravel = canvasTex(256, 256, (g, w, h) => {
-    g.fillStyle = "#a8a29a";
-    g.fillRect(0, 0, w, h);
-    speckle(g, w, h, 1400, ["#8c867e", "#c4beb5", "#77726b", "#d4cec5", "#9b958c"], 2, 6, 21);
-  });
-  // Wheel face: a real-looking dished steel wheel web (dark painted steel, a machined rim, bolt circle).
-  const face = canvasTex(512, 512, (g) => {
-    const C = 256;
-    const rad = g.createRadialGradient(C, C, 20, C, C, 256);
-    rad.addColorStop(0, "#5b636d");
-    rad.addColorStop(0.35, "#3a4049");
-    rad.addColorStop(0.7, "#2c3139");
-    rad.addColorStop(0.86, "#434a53");
-    rad.addColorStop(0.9, "#9aa3ad");
-    rad.addColorStop(1, "#c9d0d7");
-    g.fillStyle = rad;
-    g.fillRect(0, 0, 512, 512);
-    // Faint radial machining / paint streaks.
-    for (let i = 0; i < 260; i++) {
-      const a = hash(i, 41) * Math.PI * 2, r0 = 70 + hash(i, 42) * 120, r1 = r0 + 20 + hash(i, 43) * 60;
-      g.strokeStyle = hash(i, 44) > 0.5 ? "rgba(255,255,255,.05)" : "rgba(0,0,0,.08)";
-      g.lineWidth = 1 + hash(i, 45) * 2;
-      g.beginPath();
-      g.moveTo(C + Math.cos(a) * r0, C + Math.sin(a) * r0);
-      g.lineTo(C + Math.cos(a) * r1, C + Math.sin(a) * r1);
-      g.stroke();
-    }
-    // Rim edge line and the hub boss with a bolt circle.
-    g.lineWidth = 6;
-    g.strokeStyle = "rgba(20,24,30,.55)";
-    g.beginPath();
-    g.arc(C, C, 222, 0, 7);
-    g.stroke();
-    g.fillStyle = "#4b525b";
-    g.beginPath();
-    g.arc(C, C, 74, 0, 7);
-    g.fill();
-    g.strokeStyle = "rgba(255,255,255,.18)";
-    g.lineWidth = 4;
-    g.stroke();
-    for (let i = 0; i < 8; i++) {
-      const a = (i / 8) * Math.PI * 2;
-      g.fillStyle = "#1c2026";
-      g.beginPath();
-      g.arc(C + Math.cos(a) * 54, C + Math.sin(a) * 54, 8, 0, 7);
-      g.fill();
-      g.fillStyle = "rgba(255,255,255,.25)";
-      g.beginPath();
-      g.arc(C + Math.cos(a) * 54 - 2, C + Math.sin(a) * 54 - 2, 3, 0, 7);
-      g.fill();
-    }
-    g.scale(2, 2);
-    // The marker that shows the wheel turning.
-    g.fillStyle = "#ffd23c";
-    g.beginPath();
-    g.arc(128 + 96, 128, 15, 0, 7);
-    g.fill();
-  });
-  const wood = canvasTex(512, 512, (g, w, h) => {
-    g.fillStyle = "#eab77e";
-    g.fillRect(0, 0, w, h);
-    for (let i = 0; i < 70; i++) {
-      g.strokeStyle = hash(i, 31) > 0.5 ? "rgba(170,110,60,.22)" : "rgba(255,230,190,.25)";
-      g.lineWidth = 1 + hash(i, 32) * 3;
-      const y = hash(i, 33) * h;
-      g.beginPath();
-      g.moveTo(0, y);
-      g.bezierCurveTo(w * 0.3, y + (hash(i, 34) - 0.5) * 20, w * 0.6, y + (hash(i, 35) - 0.5) * 20, w, y);
-      g.stroke();
-    }
-  }, [6, 6]);
-  // Paper cup wall: canvas top = the cup's bottom (outer end), canvas bottom = the rim (the glued joint).
-  const cup = canvasTex(512, 256, (g, w, h) => {
-    g.fillStyle = "#ffffff";
-    g.fillRect(0, 0, w, h);
-    g.fillStyle = "#1d3c8f";
-    g.fillRect(0, h * 0.8, w, h * 0.2);
-    g.fillStyle = "#ef3b2c";
-    g.fillRect(0, h * 0.06, w, h * 0.05);
-    g.fillStyle = "#ffc21a";
-    for (let i = 0; i < 9; i++) {
-      for (let r = 0; r < 2; r++) {
-        g.beginPath();
-        g.arc(((i + r * 0.5) / 9) * w + 20, h * (0.3 + r * 0.25), 16, 0, 7);
-        g.fill();
-      }
-    }
-  });
-  // Weathered wooden sleeper: grain along its length (box top/side uv u = length).
-  const sleeperTex = canvasTex(256, 64, (g, w, h) => {
-    g.fillStyle = "#8a6446";
-    g.fillRect(0, 0, w, h);
-    for (let i = 0; i < 40; i++) {
-      g.strokeStyle = hash(i, 51) > 0.5 ? "rgba(60,38,22,.16)" : "rgba(190,150,110,.14)";
-      g.lineWidth = 1 + hash(i, 52) * 2;
-      const y = hash(i, 53) * h;
-      g.beginPath();
-      g.moveTo(0, y);
-      g.bezierCurveTo(w * 0.35, y + (hash(i, 54) - 0.5) * 8, w * 0.7, y + (hash(i, 55) - 0.5) * 8, w, y);
-      g.stroke();
-    }
-    speckle(g, w, h, 60, ["rgba(50,32,20,.35)", "rgba(120,100,85,.3)"], 1, 3, 57);
-  });
   MAT = {
-    grass: std(0xffffff, { map: grass, roughness: 0.95 }),
-    ballast: std(0xffffff, { map: gravel, roughness: 1 }),
-    sleeper: std(0xffffff, { map: sleeperTex, roughness: 0.9 }),
-    // Plain rust colour: the sweep's uv is constant across each flat face, so a map would streak.
-    rail: std(0x7a5a47, { roughness: 0.7, metalness: 0.3 }),
-    railHead: std(0xdde3ea, { roughness: 0.18, metalness: 0.9 }),
-    tread: std(0xd8dee5, { roughness: 0.2, metalness: 0.85 }),
-    flange: std(0xb4bdc6, { roughness: 0.28, metalness: 0.8 }),
-    face: std(0xffffff, { map: face, roughness: 0.55, metalness: 0.35 }),
-    faceIn: std(0x343a42, { roughness: 0.6, metalness: 0.3 }),
-    hub: std(0x14213d, { roughness: 0.4 }),
-    axle: std(0x2a3a5c, { roughness: 0.35, metalness: 0.3 }),
-    ringOut: std(0xffc21a, { roughness: 0.35, emissive: 0x6a3a00, emissiveIntensity: 0.4 }),
-    ringIn: std(0x23a8ff, { roughness: 0.35, emissive: 0x003a66, emissiveIntensity: 0.4 }),
-    paintOut: std(0xffb000, { roughness: 0.5, emissive: 0x5a3000, emissiveIntensity: 0.35 }),
-    paintIn: std(0x2196ff, { roughness: 0.5, emissive: 0x00305a, emissiveIntensity: 0.35 }),
-    scrub: std(0x3a2a22, { roughness: 0.9 }),
-    spark: new THREE.MeshBasicMaterial({ color: 0xffa21a }),
-    spark2: new THREE.MeshBasicMaterial({ color: 0xffe27a }),
-    coach: std(0x2a6fdb, { roughness: 0.4 }),
-    roof: std(0xeef2f6, { roughness: 0.5 }),
-    glass: std(0x1d3557, { roughness: 0.06, metalness: 0.7 }),
-    stripe: std(0xffd23c, { roughness: 0.45 }),
-    frame: std(0x2b3445, { roughness: 0.6 }),
-    lamp: std(0xfff3c4, { roughness: 0.3, emissive: 0xffe08a, emissiveIntensity: 0.6 }),
-    trunk: std(0x8a5a3b, { roughness: 0.8 }),
-    leaf: std(0x3fae49, { roughness: 0.8 }),
-    leaf2: std(0x6cc24a, { roughness: 0.8 }),
-    table: std(0xffffff, { map: wood, roughness: 0.7 }),
-    ruler: std(0xffd23c, { roughness: 0.5 }),
-    cup: std(0xffffff, { map: cup, roughness: 0.65 }),
-    cupEnd: std(0xf7f3ea, { roughness: 0.7 }),
-    tape: std(0x9fe0ff, { roughness: 0.25, transparent: true, opacity: 0.85 }),
+    board: std(0x3f73c4, { roughness: 0.85 }),
+    frame: std(0xf4f7fb, { roughness: 0.6 }),
+    wire: std(0xf2f5f9, { roughness: 0.45 }),
+    cap: std(0xd5dbe3, { metalness: 0.7, roughness: 0.3 }),
+    pin: std(0xe0b14a, { metalness: 0.7, roughness: 0.3 }),
+    filWire: std(0x8c96a3, { metalness: 0.5, roughness: 0.4 }),
+    iron: std(0x3b4252, { metalness: 0.5, roughness: 0.45 }),
+    copper: std(0xd9822b, { metalness: 0.55, roughness: 0.32 }),
+    plate: std(0x59657a, { metalness: 0.4, roughness: 0.5 }),
+    white: std(0xffffff, { roughness: 0.35 }),
+    rocker: std(0xe9edf2, { roughness: 0.35 }),
+    red: std(0xff3b30, { roughness: 0.4 }),
+    base: std(0x1f2a3a, { roughness: 0.6 }),
+    steel: std(0xc0c7d0, { metalness: 0.6, roughness: 0.3 }),
+    elec: std(0xffd23c, { roughness: 0.3, emissive: 0xffa000, emissiveIntensity: 0.7 }),
+    gas: std(0xeaf6ff, { roughness: 0.3 }),
+    hg: std(0xa98cf0, { roughness: 0.3, metalness: 0.2 }),
+    wall: std(0xcbe8d6, { roughness: 0.95 }),
+    batten: std(0xf7f7f5, { roughness: 0.4, metalness: 0.1 }),
+    navy: std(0x1b2a41, { roughness: 0.5 }),
+    uv: std(0x8a4dff, { roughness: 0.3, emissive: 0x6a2cff, emissiveIntensity: 0.9 }),
+    ray: std(0xfff3b0, { roughness: 0.3, emissive: 0xffe080, emissiveIntensity: 1 }),
+    bulb: std(0xeaf6ff, { roughness: 0.1, transparent: true, opacity: 0.35, depthWrite: false }),
   };
   return MAT;
 }
+const glassMat = (opacity = 0.36) =>
+  new THREE.MeshPhysicalMaterial({ color: 0xe8f7ff, roughness: 0.05, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.05, transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide });
 
-// ───────────── track ─────────────
-const GA = 0.5; // half gauge (rail centres at ±0.5)
-const RB = 0.12; // rail foot height (top of the sleepers)
-const RT = 0.22; // rail top
-const R0 = 0.3; // wheel radius at the middle of the tread
-const TW = 0.24; // tread width
-const TAPER = 0.3; // shown taper (dr per unit across the tread), much steeper than the real 1:20
-const SHIFT = 0.065; // how far the coned wheelset slides outward on the curve
-const RF = 0.39; // flange radius
-const FW = 0.035; // flange thickness
-const FL_SHIFT = 0.085; // flat wheels: the slide at which the flange hits the outer rail
+// Layout (metres, toy scale). The tube stands upright on the board; wires run at the tube's depth TZ.
+const TZ = 0.09, TR = 0.065, YB = 0.4, YT = 2.0, FB = 0.5, FT = 1.9, YC = 1.2;
+const CH = [0.45, 1.3], ST = [-0.42, 1.2], SW = [0.45, 0.42];
+const RA = [[0.45, 0.52], [0.45, 1.1]];
+const RB = [[0.45, 1.1], [0.45, 1.5]];
+const RC = [[0.45, 1.5], [0.45, 2.15], [0.025, 2.15], [0.025, 2.04]];
+const LA = [[-0.025, 2.04], [-0.025, 2.15], [-0.42, 2.15], [-0.42, 1.3]];
+const LC = [[-0.42, 1.1], [-0.42, 0.25], [-0.025, 0.25], [-0.025, 0.36]];
+const RET = [[0.025, 0.36], [0.025, 0.2], [0.38, 0.2], [0.38, 0.32]];
+const SWIN = [[0.38, 0.32], [0.45, 0.42], [0.45, 0.52]];
+const FILT = [[0.025, 2.04], [0.032, FT], [-0.032, FT], [-0.025, 2.04]];
+const FILB = [[-0.025, 0.36], [-0.032, FB], [0.032, FB], [0.025, 0.36]];
+const s1 = (a) => a.slice(1);
+// A: the heating loop (starter closed): switch → choke → top filament → starter → bottom filament → back.
+const LOOP_A = [...RA, ...s1(RB), ...s1(RC), ...s1(FILT), ...s1(LA), [-0.42, 1.1], ...s1(LC), ...s1(FILB), ...s1(RET), ...s1(SWIN)];
+// B: lit: switch → choke → through the tube (the arc) → back.
+const LOOP_B = [...RA, ...s1(RB), ...s1(RC), [0.032, FT], [0, FT - 0.04], [0, FB + 0.04], [0.032, FB], ...RET, ...s1(SWIN)];
+// D: the naive tube: switch straight to the top pin (current stops there).
+const DIRECT = [...RA, ...s1(RB), ...s1(RC)];
 
-/**
- * A track path: a straight along +z up to z = 0, then (unless `straight`) a curve of radius Rc turning
- * towards -x. path(s) → { p (ground point), t (forward), o (outward: away from the curve's centre) }.
- */
-function makePath(Rc = 6, straight = false) {
-  return (s) => {
-    if (straight || s < 0) return { p: new V3(0, 0, s), t: new V3(0, 0, 1), o: new V3(1, 0, 0) };
-    const f = s / Rc;
-    return { p: new V3(-Rc + Rc * Math.cos(f), 0, Rc * Math.sin(f)), t: new V3(-Math.sin(f), 0, Math.cos(f)), o: new V3(Math.cos(f), 0, Math.sin(f)) };
+/** A polyline path (board points) with at(u) → V3. */
+function pathOf(pts, loop = true) {
+  const P = pts.map((p) => new V3(p[0], p[1], TZ));
+  const cum = [0];
+  for (let i = 1; i < P.length; i++) cum.push(cum[i - 1] + P[i].distanceTo(P[i - 1]));
+  const len = cum[cum.length - 1];
+  return {
+    len,
+    at(u, out) {
+      const d = (loop ? fract(u) : clamp01(u)) * len;
+      let i = 1;
+      while (i < P.length - 1 && cum[i] < d) i++;
+      const f = (d - cum[i - 1]) / Math.max(1e-6, cum[i] - cum[i - 1]);
+      return out.copy(P[i - 1]).lerp(P[i], clamp01(f));
+    },
   };
 }
-const _m4 = new THREE.Matrix4();
-/** Turn an object to a path frame: local x = outward, y = up, z = forward. */
-function orient(obj, F) {
-  _m4.makeBasis(F.o, UP, F.t);
-  obj.quaternion.setFromRotationMatrix(_m4);
+const UP = new V3(0, 1, 0);
+/** A rod between two points. */
+function rod(a, b, r, mat, seg = 10) {
+  const d = b.clone().sub(a);
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, d.length(), seg), mat);
+  m.position.copy(a).add(b).multiplyScalar(0.5);
+  m.quaternion.setFromUnitVectors(UP, d.normalize());
+  m.castShadow = true;
+  return m;
 }
-/** A path frame point: lateral `x` (outward), height `y`, forward `z`. */
-const fp = (F, x, y, z = 0) => F.p.clone().addScaledVector(F.o, x).add(new V3(0, y, 0)).addScaledVector(F.t, z);
-
-/**
- * Sweep a 2D profile [[lateral, y], …] (counter-clockwise) along the path from s0 to s1, offset `off`
- * sideways and `y0` up. Flat across the profile's edges, smooth along the path. Vertices run along the
- * path, so setDrawRange(0, perSeg * i) shows the first i segments (paint that follows a wheel).
- */
-function sweep(path, s0, s1, n, prof, off = 0, y0 = 0, closed = true) {
-  const pos = [], nor = [], uv = [];
-  const m = prof.length, edges = closed ? m : m - 1;
-  const F = [];
-  for (let i = 0; i <= n; i++) F.push({ s: lerp(s0, s1, i / n), ...path(lerp(s0, s1, i / n)) });
-  for (let i = 0; i < n; i++) {
-    const A = F[i], B = F[i + 1];
-    for (let j = 0; j < edges; j++) {
-      const p0 = prof[j], p1 = prof[(j + 1) % m];
-      const dl = p1[0] - p0[0], dy = p1[1] - p0[1], len = Math.hypot(dl, dy) || 1;
-      const nl = dy / len, ny = -dl / len;
-      const P = (Fr, q) => Fr.p.clone().addScaledVector(Fr.o, off + q[0]).add(new V3(0, y0 + q[1], 0));
-      const N = (Fr) => Fr.o.clone().multiplyScalar(nl).add(new V3(0, ny, 0)).normalize();
-      const a = P(A, p0), b = P(A, p1), c = P(B, p1), d = P(B, p0);
-      const na = N(A), nb = N(B);
-      for (const [v, nn, u, w] of [[a, na, A.s, p0[0]], [b, na, A.s, p1[0]], [c, nb, B.s, p1[0]], [a, na, A.s, p0[0]], [c, nb, B.s, p1[0]], [d, nb, B.s, p0[0]]]) {
-        pos.push(v.x, v.y, v.z);
-        nor.push(nn.x, nn.y, nn.z);
-        uv.push(u, w + off);
-      }
-    }
+/** A wire along board points: rods + round joints. */
+function wire(pts, parent, r = 0.009) {
+  const M = mats();
+  const g = new THREE.Group();
+  const P = pts.map((p) => new V3(p[0], p[1], TZ));
+  for (let i = 1; i < P.length; i++) g.add(rod(P[i - 1], P[i], r, M.wire));
+  for (const p of P) {
+    const j = new THREE.Mesh(new THREE.SphereGeometry(r, 10, 8), M.wire);
+    j.position.copy(p);
+    g.add(j);
   }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3));
-  g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
-  g.userData = { perSeg: edges * 6, n };
+  parent.add(g);
   return g;
 }
-const RAIL = [[-0.06, 0], [0.06, 0], [0.06, 0.016], [0.014, 0.03], [0.014, 0.068], [0.036, 0.074], [0.036, 0.1], [-0.036, 0.1], [-0.036, 0.074], [-0.014, 0.068], [-0.014, 0.03], [-0.06, 0.016]];
-const BALLAST = [[-1.0, 0], [1.0, 0], [0.78, 0.07], [-0.78, 0.07]];
-
-/** Ballast, sleepers and two rails along the path from s0 to s1. */
-function trackSet(scene, path, s0, s1, n = 220) {
-  const M = mats();
-  const bal = mesh(sweep(path, s0, s1, n, BALLAST), M.ballast);
-  bal.castShadow = false;
-  scene.add(bal);
-  const sg = geo("sleeper", () => new THREE.BoxGeometry(1.5, 0.05, 0.17));
-  for (let s = s0 + 0.2; s < s1; s += 0.42) {
-    const F = path(s);
-    const sl = mesh(sg, M.sleeper);
-    sl.position.copy(F.p).add(new V3(0, 0.095, 0));
-    orient(sl, F);
-    scene.add(sl);
+class HelixX extends THREE.Curve {
+  getPoint(u, out = new V3()) {
+    const a = u * Math.PI * 2 * 9;
+    return out.set(-0.032 + 0.064 * u, 0.008 * Math.cos(a), 0.008 * Math.sin(a));
   }
-  const rails = [-1, 1].map((side) => {
-    const r = mesh(sweep(path, s0, s1, n, RAIL, side * GA, RB), M.rail);
-    scene.add(r);
-    // The polished running band on the rail head (shiny where the wheels roll, rusty elsewhere).
-    const hb = mesh(sweep(path, s0, s1, n, [[0.031, 0.1012], [-0.031, 0.1012]], side * GA, RB, false), M.railHead, false);
-    hb.receiveShadow = true;
-    scene.add(hb);
-    return r;
-  });
-  return { rails };
 }
-/** A coloured strip on top of one rail's head (side ±1) from s0 to s1; grow(f) paints the first f of it. */
-function strip(scene, path, s0, s1, side, mat, n = 140) {
-  const g = sweep(path, s0, s1, n, [[0.037, 0.1045], [-0.037, 0.1045]], side * GA, RB, false);
-  mat.polygonOffset = true;
-  mat.polygonOffsetFactor = mat.polygonOffsetUnits = -2;
-  const m = mesh(g, mat, false);
-  m.receiveShadow = true;
-  scene.add(m);
-  return {
-    mesh: m,
-    grow(f) {
-      const i = Math.round(clamp01(f) * n);
-      m.visible = i > 0;
-      g.setDrawRange(0, g.userData.perSeg * i);
-    },
-  };
+class HelixY extends THREE.Curve {
+  constructor(r, h, turns) {
+    super();
+    Object.assign(this, { r, h, turns });
+  }
+  getPoint(u, out = new V3()) {
+    const a = u * Math.PI * 2 * this.turns;
+    return out.set(this.r * Math.cos(a), -this.h / 2 + this.h * u, this.r * Math.sin(a));
+  }
 }
-/** Sun, sky, grass. */
-function outdoor(scene, target = [0, 0.5, 0], bx = 6) {
-  const M = mats();
-  scene.background = sky("#4fa3f7", "#dff1ff");
-  scene.fog = new THREE.Fog(0xdff1ff, 24, 75);
-  lights(scene, { sun: [target[0] + 5, 9, target[2] + 4], target, color: 0xfff3dd, power: 2.6, hemi: [0xe8f4ff, 0x8a8070, 0.95], box: bx, env: 0.65 });
-  const g = mesh(new THREE.PlaneGeometry(200, 200), M.grass, false);
-  g.receiveShadow = true;
-  g.rotation.x = -Math.PI / 2;
-  g.position.y = -0.003;
-  scene.add(g);
-}
-/** Toy trees beside the path: spots = [[s, lateral, size], …]. */
-function trees(scene, path, spots) {
-  const M = mats();
-  const tg = geo("trunk", () => new THREE.CylinderGeometry(0.07, 0.1, 0.7, 10));
-  const cg = geo("crown", () => new THREE.SphereGeometry(0.55, 20, 14));
-  const kg = geo("cone", () => new THREE.ConeGeometry(0.55, 1.3, 18));
-  spots.forEach(([s, d, sc = 1], i) => {
-    const F = path(s);
-    const p = F.p.clone().addScaledVector(F.o, d);
-    const tr = mesh(tg, M.trunk);
-    tr.position.set(p.x, 0.35 * sc, p.z);
-    tr.scale.setScalar(sc);
-    const pine = hash(i, 71) > 0.5;
-    const cr = mesh(pine ? kg : cg, hash(i, 72) > 0.5 ? M.leaf : M.leaf2);
-    cr.position.set(p.x, (pine ? 1.25 : 1.05) * sc, p.z);
-    cr.scale.set(sc, sc * (pine ? 1 : 1.1), sc);
-    scene.add(tr, cr);
-  });
+/** A jagged arc from y0 to y1 along the local y axis. */
+function arcGeo(y0, y1, seed, r, amp) {
+  const pts = [];
+  const n = 22;
+  for (let j = 0; j <= n; j++) {
+    const u = j / n;
+    const env = Math.sqrt(Math.sin(Math.PI * u));
+    pts.push(new V3((hash(j, seed) - 0.5) * 2 * amp * env, lerp(y0, y1, u), (hash(j, seed + 9) - 0.5) * 2 * amp * env));
+  }
+  return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 160, r, 6, false);
 }
 
-// ───────────── wheelset ─────────────
-/** The tread: a cylinder (flat) or a truncated cone (taper > 0), big end inward (-x), axis along x. */
-function treadGeo(taper) {
-  const q = Math.round(taper * 100) / 100;
-  return geo(`tread${q}`, () => {
-    const rIn = R0 + (q * TW) / 2, rOut = R0 - (q * TW) / 2;
-    const g = new THREE.CylinderGeometry(rOut, rIn, TW, 80, 1);
-    g.rotateZ(-Math.PI / 2); // +y (top, small end) → +x (outer side)
-    return g;
-  });
-}
 /**
- * Two wheels on one solid axle. Right wheel (side +1) = the outer one on the curve.
- * place(path, s, shift, roll) sits it on the rails: with a taper, a shift outward makes the outer wheel
- * ride on a bigger radius and the inner on a smaller one (and the axle tilts a touch).
+ * The tube light. `real`: a home fitting (batten, holders, starter on the batten; no board or wires).
+ * Otherwise the diagram board: switch, wires, choke, starter, electrons. Scenes show/hide parts.
  */
-function wheelset(scene, { taper = 0, flange = 1, mTread, mFlange } = {}) {
+function rig(scene, o = {}) {
   const M = mats();
-  const root = new THREE.Group(), tilt = new THREE.Group(), spin = new THREE.Group();
-  root.add(tilt);
-  tilt.add(spin);
-  scene.add(root);
-  const axle = mesh(geo("axle", () => {
-    const g = new THREE.CylinderGeometry(0.042, 0.042, 1.0, 24);
-    g.rotateZ(-Math.PI / 2);
-    return g;
-  }), M.axle);
-  spin.add(axle);
-  const fg = geo("flange", () => {
-    const g = new THREE.CylinderGeometry(RF, RF, FW, 80);
-    g.rotateZ(-Math.PI / 2);
-    return g;
-  });
-  const hg = geo("hub", () => {
-    const g = new THREE.CylinderGeometry(0.075, 0.075, 0.05, 28);
-    g.rotateZ(-Math.PI / 2);
-    return g;
-  });
-  const wheels = [-1, 1].map((side) => {
-    const g = new THREE.Group();
-    g.position.x = side * GA;
-    g.scale.x = side;
-    const tread = mesh(treadGeo(taper), [mTread ?? M.tread, M.face, M.faceIn]);
-    const fl = mesh(fg, mFlange ?? M.flange);
-    fl.position.x = -TW / 2 - FW / 2;
-    const hub = mesh(hg, M.hub, false);
-    hub.position.x = TW / 2 + 0.02;
-    g.add(tread, fl, hub);
-    spin.add(g);
-    return { group: g, tread, flange: fl, side };
-  });
-  const rg = geo("ring", () => {
-    const g = new THREE.TorusGeometry(1, 0.036, 10, 96);
-    g.rotateY(Math.PI / 2);
-    return g;
-  });
-  const rings = [M.ringIn, M.ringOut].map((m) => {
-    const r = mesh(rg, m, false);
-    r.visible = false;
-    tilt.add(r);
-    return r;
-  });
-  let cur = -1;
-  const api = {
-    root, tilt, spin, axle, wheels, rings,
-    F: null, rO: R0, rI: R0, shift: 0,
-    setTaper(x) {
-      const q = Math.round(x * 100) / 100;
-      if (q === cur) return;
-      cur = q;
-      wheels.forEach((w) => (w.tread.geometry = treadGeo(q)));
-    },
-    setFlange(f) {
-      const lo = (R0 + (Math.max(0, cur) * TW) / 2) / RF;
-      const sc = lerp(lo * 0.97, 1, clamp01(f));
-      wheels.forEach((w) => {
-        w.flange.visible = f > 0.01;
-        w.flange.scale.set(1, sc, sc);
-      });
-    },
-    /** Rings on the contact circles: inner (a[0]) and outer (a[1]) wheel, 0-1 each. */
-    setRings(aIn, aOut) {
-      [aIn, aOut].forEach((a, i) => {
-        rings[i].visible = a > 0.01;
-        const r = i ? api.rO : api.rI;
-        rings[i].scale.setScalar((r + 0.004) * (0.6 + 0.4 * ease(a)));
-      });
-    },
-    place(path, s, shift = 0, roll = null) {
-      const F = path(s);
-      const tp = Math.max(0, cur);
-      const rO = R0 + tp * shift, rI = R0 - tp * shift;
-      root.position.copy(F.p).addScaledVector(F.o, shift).add(new V3(0, RT + (rO + rI) / 2, 0));
-      orient(root, F);
-      tilt.rotation.z = Math.atan2(rO - rI, 2 * GA);
-      spin.rotation.x = roll ?? s / R0;
-      rings[1].position.x = GA - shift;
-      rings[0].position.x = -GA - shift;
-      Object.assign(api, { F, rO, rI, shift });
-    },
-    /** World point on the wheelset (its own frame: x outward, y up from the axle centre, z forward). */
-    pt(x, y, z = 0) {
-      root.updateMatrixWorld(true);
-      return tilt.localToWorld(new V3(x, y, z));
-    },
-  };
-  api.setTaper(taper);
-  api.setFlange(flange);
-  return api;
-}
-
-// ───────────── coach ─────────────
-/** A toy coach on two bogies (four wheelsets). place(path, s, shift) puts its centre at s. */
-function coach(scene, { taper = TAPER } = {}) {
-  const M = mats();
-  const body = new THREE.Group();
-  const L = 3.6, Wd = 1.5, Hb = 1.12, y0 = 0.94;
-  body.add(box(Wd, Hb, L, M.coach, 0, y0 + Hb / 2, 0));
-  const roof = mesh(geo("roof", () => {
-    const g = new THREE.CylinderGeometry(Wd / 2 + 0.03, Wd / 2 + 0.03, L + 0.04, 40, 1, false, -Math.PI / 2, Math.PI);
-    g.rotateX(-Math.PI / 2);
-    g.scale(1, 0.32, 1);
-    return g;
-  }), M.roof);
-  roof.position.y = y0 + Hb;
-  body.add(roof);
-  for (const side of [-1, 1]) {
-    for (let i = 0; i < 5; i++) {
-      body.add(box(0.03, 0.42, 0.5, M.glass, side * (Wd / 2 + 0.005), y0 + 0.7, -1.4 + i * 0.7));
-      body.add(box(0.026, 0.5, 0.58, M.roof, side * (Wd / 2 + 0.002), y0 + 0.7, -1.4 + i * 0.7));
-    }    body.add(box(0.03, 0.09, L, M.stripe, side * (Wd / 2 + 0.008), y0 + 0.3, 0));
-  }
-  for (const end of [-1, 1]) {
-    body.add(box(1.0, 0.42, 0.03, M.glass, 0, y0 + 0.72, end * (L / 2 + 0.006)));
-    body.add(box(Wd, 0.09, 0.03, M.stripe, 0, y0 + 0.3, end * (L / 2 + 0.008)));
-    for (const side of [-1, 1]) {
-      const lamp = mesh(geo("lamp", () => new THREE.CylinderGeometry(0.08, 0.08, 0.04, 20).rotateX(Math.PI / 2)), M.lamp, false);
-      lamp.position.set(side * 0.5, y0 + 0.16, end * (L / 2 + 0.02));
-      body.add(lamp);
+  const real = !!o.real;
+  const R = { real };
+  const g = new THREE.Group();
+  scene.add(g);
+  // ── the tube (its own group, centred, so it can pop in) ──
+  const tube = new THREE.Group();
+  tube.position.set(0, YC, TZ);
+  g.add(tube);
+  R.tube = tube;
+  const ty = (m, y) => (m.position.set(0, y - YC, 0), tube.add(m), m);
+  R.glassM = glassMat();
+  const glass = ty(new THREE.Mesh(new THREE.CylinderGeometry(TR, TR, YT - YB, 48, 1, true), R.glassM), YC);
+  glass.renderOrder = 3;
+  R.coatM = std(0xf1f3f6, { roughness: 0.75, emissive: 0xffffff, emissiveIntensity: 0, side: THREE.DoubleSide });
+  R.coat = ty(new THREE.Mesh(new THREE.CylinderGeometry(TR - 0.006, TR - 0.006, YT - YB - 0.02, 40, 1, true), R.coatM), YC);
+  R.coat.visible = !!o.coat;
+  R.plasmaM = basic(0x8f8cff, { transparent: true, opacity: 0, depthWrite: false });
+  R.plasma = ty(new THREE.Mesh(new THREE.CylinderGeometry(TR - 0.014, TR - 0.014, FT - FB - 0.04, 32), R.plasmaM), (FB + FT) / 2);
+  R.endM = basic(0xff8a3a, { transparent: true, opacity: 0, depthWrite: false });
+  for (const y of [FB, FT]) ty(new THREE.Mesh(new THREE.CylinderGeometry(TR - 0.004, TR - 0.004, 0.09, 32, 1, true), R.endM), y);
+  for (const [cy, py] of [[0.425, 0.375], [1.975, 2.025]]) {
+    const cap = ty(new THREE.Mesh(new THREE.CylinderGeometry(TR + 0.006, TR + 0.006, 0.07, 40), M.cap), cy);
+    cap.castShadow = true;
+    for (const px of [-0.025, 0.025]) {
+      const p = ty(new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.03, 10), M.pin), py);
+      p.position.x = px;
     }
   }
-  body.add(box(1.2, 0.1, L - 0.3, M.frame, 0, y0 - 0.05, 0));
-  for (const z of [-1.1, 0, 1.1]) body.add(box(0.5, 0.07, 0.34, M.frame, 0, y0 + Hb + 0.27, z));
-  scene.add(body);
-  const bogies = [-1.25, 1.25].map(() => {
-    const g = new THREE.Group();
-    for (const side of [-1, 1]) g.add(box(0.06, 0.13, 1.3, M.frame, side * (GA + TW / 2 + 0.075), RT + R0, 0));
-    g.add(box(1.46, 0.08, 0.12, M.frame, 0, RT + R0 + 0.12, 0));
-    g.add(box(0.9, 0.12, 0.3, M.frame, 0, y0 - 0.14, 0));
-    scene.add(g);
-    return g;
+  R.filM = std(0x8c96a3, { metalness: 0.4, roughness: 0.4, emissive: 0xff5a00, emissiveIntensity: 0 });
+  const coilG = new THREE.TubeGeometry(new HelixX(), 160, 0.0024, 6);
+  R.fils = [FB, FT].map((y) => {
+    const fg = new THREE.Group();
+    fg.add(new THREE.Mesh(coilG, R.filM));
+    for (const s of [-1, 1]) {
+      const sup = new THREE.Mesh(new THREE.CylinderGeometry(0.0018, 0.0018, 0.06, 6), M.filWire);
+      sup.position.set(s * 0.032, y < YC ? -0.03 : 0.03, 0);
+      fg.add(sup);
+    }
+    return ty(fg, y);
   });
-  const sets = [-1.63, -0.87, 0.87, 1.63].map(() => wheelset(scene, { taper, flange: 1 }));
-  return {
-    body,
-    sets,
-    place(path, s, shift = 0) {
-      [-1.25, 1.25].forEach((d, i) => {
-        const F = path(s + d);
-        bogies[i].position.copy(F.p).addScaledVector(F.o, shift);
-        orient(bogies[i], F);
-      });
-      [-1.63, -0.87, 0.87, 1.63].forEach((d, i) => sets[i].place(path, s + d, shift));
-      const a = path(s - 1.25).p, b = path(s + 1.25).p;
-      const dir = b.clone().sub(a).normalize();
-      const x = UP.clone().cross(dir);
-      body.position.copy(a).add(b).multiplyScalar(0.5).addScaledVector(x, shift);
-      _m4.makeBasis(x, UP, dir);
-      body.quaternion.setFromRotationMatrix(_m4);
-    },
+  R.arcCore = basic(0xffffff, { transparent: true, opacity: 1, depthWrite: false });
+  R.arcSheath = basic(0x8a4dff, { transparent: true, opacity: 0.8, depthWrite: false });
+  R.arcs = [0, 1, 2].map((i) => {
+    const a = new THREE.Group();
+    a.add(new THREE.Mesh(arcGeo(FB + 0.03 - YC, FT - 0.03 - YC, i * 13 + 3, 0.009, 0.034), R.arcCore));
+    a.add(new THREE.Mesh(arcGeo(FB + 0.03 - YC, FT - 0.03 - YC, i * 13 + 3, 0.024, 0.034), R.arcSheath));
+    a.visible = false;
+    a.children.forEach((m) => (m.renderOrder = 5));
+    tube.add(a);
+    return a;
+  });
+
+  // ── the starter: a can with a glass bulb, a fixed contact and a two-metal strip that bends ──
+  const sp = real ? [0.17, 1.15] : ST;
+  const st = new THREE.Group();
+  st.position.set(sp[0], sp[1], TZ);
+  g.add(st);
+  R.starter = st;
+  R.canM = std(0xff8a1f, { roughness: 0.4, transparent: true, opacity: 1 });
+  const can = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.15, 40), R.canM);
+  can.position.y = -0.005;
+  can.castShadow = true;
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(0.06, 32, 10, 0, Math.PI * 2, 0, Math.PI / 2), R.canM);
+  dome.scale.y = 0.35;
+  dome.position.y = 0.07;
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.066, 0.066, 0.022, 40), M.base);
+  base.position.y = -0.089;
+  const term = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.016, 10), M.pin);
+  term.position.y = 0.092;
+  st.add(can, dome, base, term);
+  const bulb = new THREE.Mesh(new THREE.CylinderGeometry(0.027, 0.027, 0.085, 24, 1, true), M.bulb);
+  bulb.position.y = -0.02;
+  const bulbTop = new THREE.Mesh(new THREE.SphereGeometry(0.027, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), M.bulb);
+  bulbTop.position.y = 0.0225;
+  const fixed = new THREE.Mesh(new THREE.CylinderGeometry(0.003, 0.003, 0.1, 8), M.filWire);
+  fixed.position.set(0.013, -0.03, 0);
+  st.add(bulb, bulbTop, fixed);
+  const pivot = new THREE.Group();
+  pivot.position.set(-0.014, -0.07, 0);
+  const sa = new THREE.Mesh(new THREE.BoxGeometry(0.0035, 0.09, 0.014), M.steel);
+  sa.position.set(-0.002, 0.045, 0);
+  const sb = new THREE.Mesh(new THREE.BoxGeometry(0.0035, 0.09, 0.014), M.copper);
+  sb.position.set(0.002, 0.045, 0);
+  const tip = new THREE.Object3D();
+  tip.position.set(0.004, 0.088, 0);
+  pivot.add(sa, sb, tip);
+  st.add(pivot);
+  R.strip = pivot;
+  R.tip = tip;
+  R.bend = (x) => (pivot.rotation.z = -0.25 * clamp01(x));
+  R.canOpacity = (x) => {
+    R.canM.opacity = x;
+    R.canM.depthWrite = x > 0.95;
   };
+
+  if (real) {
+    box(0.34, 1.62, 0.04, M.batten, 0.08, 1.2, 0.0, g);
+    box(0.16, 0.09, 0.15, M.batten, 0, 0.375, 0.075, g);
+    box(0.16, 0.09, 0.15, M.batten, 0, 2.025, 0.075, g);
+    R.light = (t, lit) => {
+      R.coatM.emissiveIntensity = lit * 1.6;
+    };
+    R.heat = (x) => {
+      R.filM.emissiveIntensity = 2.2 * x;
+      R.endM.opacity = 0.75 * x;
+    };
+    return R;
+  }
+
+  // ── the board ──
+  box(1.5, 2.6, 0.03, M.board, 0.02, 1.15, -0.02, g);
+  box(1.58, 2.68, 0.02, M.frame, 0.02, 1.15, -0.04, g);
+  // ── the switch ──
+  const sw = new THREE.Group();
+  sw.position.set(SW[0], SW[1], TZ - 0.03);
+  g.add(sw);
+  box(0.17, 0.23, 0.05, M.white, 0, 0, 0, sw);
+  const rk = new THREE.Group();
+  rk.position.z = 0.03;
+  box(0.07, 0.12, 0.03, M.rocker, 0, 0, 0, rk);
+  box(0.024, 0.024, 0.006, M.red, 0, 0.035, 0.016, rk);
+  sw.add(rk);
+  R.sw = sw;
+  R.switchOn = (x) => (rk.rotation.x = lerp(0.3, -0.3, clamp01(x)));
+  // ── the choke: a see-through case, an iron core, a copper coil ──
+  const ch = new THREE.Group();
+  ch.position.set(CH[0], CH[1], TZ);
+  g.add(ch);
+  R.choke = ch;
+  R.casingM = std(0x9fb3c8, { roughness: 0.35, transparent: true, opacity: 0.3, depthWrite: false });
+  const casing = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.4, 0.16), R.casingM);
+  ch.add(casing);
+  ch.add(new THREE.LineSegments(new THREE.EdgesGeometry(casing.geometry), new THREE.LineBasicMaterial({ color: 0x14213d })));
+  box(0.05, 0.36, 0.05, M.iron, 0, 0, 0, ch);
+  box(0.18, 0.022, 0.13, M.plate, 0, 0.165, 0, ch);
+  box(0.18, 0.022, 0.13, M.plate, 0, -0.165, 0, ch);
+  const coil = new THREE.Mesh(new THREE.TubeGeometry(new HelixY(0.064, 0.27, 11), 420, 0.0105, 8), M.copper);
+  coil.castShadow = true;
+  ch.add(coil);
+  for (const y of [-0.2, 0.2]) {
+    const tm = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.03, 10), M.pin);
+    tm.position.y = y;
+    ch.add(tm);
+  }
+  // ── wires (the two bridges are the spots where the choke and the starter go) ──
+  R.w = { RA: wire(RA, g), RB: wire(RB, g), RC: wire(RC, g), LA: wire(LA, g), LC: wire(LC, g), RET: wire(RET, g) };
+  const half = (y, dy) => {
+    const p = new THREE.Group();
+    p.position.set(ST[0], y, TZ);
+    p.add(rod(new V3(0, 0, 0), new V3(0, dy, 0), 0.009, M.wire));
+    g.add(p);
+    return p;
+  };
+  R.lbTop = half(1.3, -0.1);
+  R.lbBot = half(1.1, 0.1);
+  R.snap = (x) => {
+    R.lbTop.rotation.z = 0.8 * x;
+    R.lbBot.rotation.z = 0.8 * x;
+  };
+  R.bridge = (v) => (R.lbTop.visible = R.lbBot.visible = v);
+  // ── electrons ──
+  R.elec = dots(scene, 64, M.elec, 0.0135, 10);
+  R.elec.castShadow = false;
+  const paths = { A: pathOf(LOOP_A), B: pathOf(LOOP_B), D: pathOf(DIRECT, false) };
+  const q = new V3();
+  /** Electrons running round loop `key`; amt 0–1 thins them out. */
+  R.flow = (t, key, amt, v = 0.5) => {
+    const P = paths[key];
+    for (let i = 0; i < 64; i++) {
+      if (amt <= 0.001 || hash(i, 7) > amt) {
+        HIDE(R.elec, i);
+        continue;
+      }
+      P.at(i / 64 + (t * v) / P.len, q);
+      setDot(R.elec, i, q.x, q.y, q.z + 0.012, 1);
+    }
+    R.elec.instanceMatrix.needsUpdate = true;
+  };
+  /** Electrons from the switch that queue up at the tube's top pin (no way through). */
+  R.queue = (t, t0) => {
+    const P = paths.D;
+    const prog = ((t - t0) * 0.6) / P.len;
+    for (let i = 0; i < 64; i++) {
+      const u = Math.min(prog - i * 0.045, 1 - i * 0.03);
+      if (i >= 22 || u < 0) {
+        HIDE(R.elec, i);
+        continue;
+      }
+      P.at(u, q);
+      setDot(R.elec, i, q.x, q.y, q.z + 0.012, 1);
+    }
+    R.elec.instanceMatrix.needsUpdate = true;
+  };
+  R.light = (t, lit, arc = lit) => {
+    if (R.coat.visible) {
+      R.coatM.emissiveIntensity = lit * 1.6;
+      R.plasmaM.opacity = 0;
+    } else R.plasmaM.opacity = lit * 0.35;
+    R.plasma.visible = R.plasmaM.opacity > 0.01;
+    const v = Math.floor(t * 23) % 3;
+    R.arcs.forEach((a, i) => (a.visible = arc > 0.05 && i === v && !R.coat.visible));
+    R.arcSheath.opacity = 0.8 * clamp01(arc);
+  };
+  R.heat = (x) => {
+    R.filM.emissiveIntensity = 2.2 * x;
+    R.endM.opacity = R.coat.visible ? 0.75 * x : 0;
+  };
+  return R;
 }
 
-// ───────────── camera helpers ─────────────
-/** glide()'s smooth path through keys, returning { p, l } (for cameras that ride along a path frame). */
-function hermite(keys, t) {
-  const n = keys.length;
-  if (t <= keys[0].t) return { p: keys[0].p, l: keys[0].l };
-  if (t >= keys[n - 1].t) return { p: keys[n - 1].p, l: keys[n - 1].l };
-  const K = (i) => keys[Math.max(0, Math.min(n - 1, i))];
-  let i = 0;
-  while (i < n - 2 && t > keys[i + 1].t) i++;
-  const a = K(i), b = K(i + 1);
-  const dt = b.t - a.t || 1;
-  const u = clamp01((t - a.t) / dt);
-  const tan = (j, key) => (j <= 0 || j >= n - 1 ? [0, 0, 0] : [0, 1, 2].map((c) => (K(j + 1)[key][c] - K(j - 1)[key][c]) / (K(j + 1).t - K(j - 1).t)));
-  const h = (key) => {
-    const m0 = tan(i, key), m1 = tan(i + 1, key);
-    const u2 = u * u, u3 = u2 * u;
-    return [0, 1, 2].map((c) => (2 * u3 - 3 * u2 + 1) * a[key][c] + (u3 - 2 * u2 + u) * dt * m0[c] + (-2 * u3 + 3 * u2) * b[key][c] + (u3 - u2) * dt * m1[c]);
-  };
-  return { p: h("p"), l: h("l") };
+/** Soft toy lab light + sky, for the board. */
+function lab(scene, target = [0, 1.15, 0], box = 1.7) {
+  scene.background = sky("#4fa3f7", "#dff1ff");
+  return lights(scene, { sun: [1.2, 3.4, 3.6].map((v, i) => v + target[i] * (i === 1 ? 1 : 0)), target, color: 0xffffff, power: 1.9, hemi: [0xffffff, 0x8a93a6, 0.8], box, env: 0.5 });
 }
-/** Camera from keys given in a path frame F (x outward, y up, z forward). */
-function follow(keys, t, F, fov = 40) {
-  const { p, l } = hermite(keys, t);
-  camera.position.copy(fp(F, p[0], p[1], p[2]));
-  camera.lookAt(fp(F, l[0], l[1], l[2]));
-  camera.fov = fov;
-  camera.updateProjectionMatrix();
-  camera.updateMatrixWorld(true);
-}
-/** Flying sparks from a point (world), pure function of t. `dir` = the way they spray. */
-function sparkPool(scene, n = 40) {
-  const M = mats();
-  const a = dots(scene, n, M.spark, 0.014, 6);
-  const b = dots(scene, n, M.spark2, 0.01, 6);
-  a.castShadow = b.castShadow = false;
-  return (t, p, dir, amt) => {
-    [a, b].forEach((m, w) => {
-      for (let i = 0; i < n; i++) {
-        const u = fract(t * (1.6 + w * 0.5) + hash(i, 5 + w));
-        if (amt < 0.02 || hash(i, 9 + w) > amt) {
-          setDot(m, i, 0, -99, 0, 0.0001);
-          continue;
-        }
-        const sp = 0.4 + hash(i, 6 + w) * 0.6;
-        const side = (hash(i, 7 + w) - 0.5) * 0.5;
-        const x = p.x + (dir.x * sp + side * dir.z) * u * 0.9;
-        const z = p.z + (dir.z * sp - side * dir.x) * u * 0.9;
-        const y = p.y + (0.5 + hash(i, 8 + w)) * u * 0.55 - u * u * 0.6;
-        setDot(m, i, x, y, z, 1 - u * 0.7);
-      }
-      m.instanceMatrix.needsUpdate = true;
-    });
-  };
-}
-/** 2D: a steering wheel icon. */
-function steeringIcon(X, x, y, r, a) {
+const WIDE = { p: [0.55, 1.4, 4.7], l: [0.03, 0.98, 0] };
+const WIDE2 = { p: [0.42, 1.32, 4.45], l: [0.03, 0.99, 0] };
+
+// ───────────── 2D icons ─────────────
+/** A yellow lightning bolt (the voltage kick). */
+function bolt(X, x, y, s, a) {
   if (a < 0.003) return;
-  const s = 0.6 + 0.4 * ease(a);
+  const P = [[-0.1, -1], [0.5, -1], [0.15, -0.2], [0.55, -0.2], [-0.3, 1], [-0.05, 0.12], [-0.45, 0.12]];
+  const sc = s * (0.7 + 0.3 * ease(a));
   X.save();
   X.globalAlpha = a;
   X.translate(x, y);
-  X.scale(s, s);
-  X.fillStyle = "rgba(255,255,255,.9)";
+  X.scale(sc, sc);
   X.beginPath();
-  X.arc(0, 0, r * 1.28, 0, 7);
-  X.fill();
+  P.forEach(([px, py], i) => (i ? X.lineTo(px, py) : X.moveTo(px, py)));
+  X.closePath();
+  X.lineJoin = "round";
+  X.lineWidth = 14 / sc;
   X.strokeStyle = "#14213d";
-  X.fillStyle = "#14213d";
-  X.lineWidth = r * 0.2;
-  X.beginPath();
-  X.arc(0, 0, r, 0, 7);
   X.stroke();
-  X.beginPath();
-  X.arc(0, 0, r * 0.24, 0, 7);
+  X.fillStyle = "#ffd23c";
   X.fill();
-  X.lineWidth = r * 0.16;
-  for (const ang of [Math.PI / 2, (Math.PI * 7) / 6, -Math.PI / 6]) {
+  X.restore();
+}
+/** A current meter: green → yellow → red band, a needle at v (0–1), an optional red ghost needle. */
+function gauge(X, cx, cy, r, v, a, ghost = -1) {
+  if (a < 0.003) return;
+  X.save();
+  X.globalAlpha = a;
+  X.fillStyle = "#ffffff";
+  X.strokeStyle = "#14213d";
+  X.lineWidth = 6;
+  X.beginPath();
+  X.roundRect(cx - r - 46, cy - r - 46, 2 * r + 92, r + 112, 34);
+  X.fill();
+  X.stroke();
+  for (const [a0, a1, col] of [[0, 0.5, "#2ecc71"], [0.5, 0.75, "#ffc93c"], [0.75, 1, "#ff3b30"]]) {
     X.beginPath();
-    X.moveTo(0, 0);
-    X.lineTo(Math.cos(ang) * r, Math.sin(ang) * r);
+    X.arc(cx, cy, r, Math.PI + a0 * Math.PI, Math.PI + a1 * Math.PI);
+    X.lineWidth = 30;
+    X.strokeStyle = col;
     X.stroke();
   }
-  X.restore();
-}
-/** 2D: big outlined words (Tamil "Head" font). */
-function shout(X, text, x, y, size, a, fill = "#ffffff", stroke = "#14213d", rot = 0) {
-  if (a < 0.003) return;
-  X.save();
-  X.globalAlpha = a;
-  X.translate(x, y);
-  X.rotate(rot);
-  const s = 0.7 + 0.3 * ease(a);
-  X.scale(s, s);
-  X.font = `${size}px "Head"`;
+  const needle = (u, col) => {
+    const ang = Math.PI + clamp01(u) * Math.PI;
+    X.beginPath();
+    X.moveTo(cx, cy);
+    X.lineTo(cx + Math.cos(ang) * (r - 8), cy + Math.sin(ang) * (r - 8));
+    X.lineWidth = 12;
+    X.lineCap = "round";
+    X.strokeStyle = col;
+    X.stroke();
+  };
+  if (ghost >= 0) needle(ghost, "#ff3b30");
+  needle(v, "#14213d");
+  X.beginPath();
+  X.arc(cx, cy, 16, 0, Math.PI * 2);
+  X.fillStyle = "#14213d";
+  X.fill();
+  X.font = '44px "Head"';
   X.textAlign = "center";
-  X.textBaseline = "middle";
-  X.lineJoin = "round";
-  X.lineWidth = size * 0.2;
-  X.strokeStyle = stroke;
-  X.strokeText(text, 0, 0);
-  X.fillStyle = fill;
-  X.fillText(text, 0, 0);
+  X.fillText("கரண்ட்", cx, cy + 56);
   X.restore();
 }
+/** Red ring + arrow + sparkles round a screen point (the hook's call-out). */
+function ring(X, p, r, a, tt) {
+  X.globalAlpha = a;
+  X.lineWidth = 14;
+  X.strokeStyle = "#ff2d20";
+  X.shadowColor = "rgba(0,0,0,.35)";
+  X.shadowBlur = 12;
+  X.beginPath();
+  X.arc(p.x, p.y, r * (0.7 + 0.3 * ease(a)) * (1 + 0.05 * Math.sin(tt * 7)), 0, Math.PI * 2);
+  X.stroke();
+  X.shadowColor = "transparent";
+  X.globalAlpha = 1;
+  arrow(X, p.x + r + 150, p.y + r + 120, Math.atan2(-1, -1.2), 160, a, "#ff2d20", 30);
+  sparkles(X, p.x, p.y, r * 1.4, a, tt, 6, 21);
+}
 
-// Tree spots along the Rc = 6 curve (s, lateral, size): outside and inside the bend, clear of the track.
-const TREES = [[-9, 3.2, 1.2], [-6, -3.4, 1], [-3, 3.6, 1.3], [-1, -3, 0.9], [1.5, 3.4, 1.1], [3.5, -2.4, 0.8], [5.5, 4.2, 1.4], [7.5, -3, 1], [9.5, 3.2, 1.1], [12, -2.6, 1.2], [13, 4.5, 1.3], [-12, -3.2, 1.2], [4.5, 6.5, 1.6], [0, 7, 1.5]];
-
-// ───────────── hook + outro: the coach on the curve, rings on its front wheels ─────────────
-/**
- * The toy coach takes the bend; we look at its front wheelset: cone wheels with a yellow (big) and a blue
- * (small) contact ring, a red circle on the outer wheel. "end" is the same shot timed to the outro line.
- */
+// ───────────── 1 + 20. Hook and outro: a real fitting on a home wall, blinking on ─────────────
+/** Starter closed (ends glow) → opens → a flash; twice it fails, the third time it stays on. */
+function blinkAt(t, s) {
+  const closed = [[s + 0.15, s + 0.6], [s + 0.74, s + 1.25], [s + 1.39, s + 1.9]];
+  const flash = [[s + 0.6, s + 0.74], [s + 1.25, s + 1.39]];
+  let heat = 0, lit = 0, shut = 0;
+  for (const [a, b] of closed) if (t >= a && t < b) (heat = Math.min(1, (t - a) * 5)), (shut = 1);
+  for (const [a, b] of flash) if (t >= a && t < b) lit = 0.85;
+  if (t >= s + 1.9) (lit = Math.min(1, 0.7 + (t - s - 1.9) * 3)), (heat = 0.35);
+  return { heat, lit, shut };
+}
 function hero(c, tl, mode) {
+  const M = mats();
   const scene = new THREE.Scene();
-  const path = makePath(6);
-  const S0 = 2.4, V = 0.5;
-  const t0 = mode === "end" ? c.s(0) - 0.35 : 0;
-  const tm = path(S0 + 2.6).p;
-  outdoor(scene, [tm.x, 0.6, tm.z], 4.5);
-  trackSet(scene, path, -12, 14);
-  trees(scene, path, TREES);
-  const co = coach(scene);
-  const front = co.sets[3];
-  const tB = c.e(0) + 0.3;
-  const keys = [
-    { t: t0, p: [2.5, 1.85, 4.8], l: [0.1, 0.85, -0.6] },
-    { t: tB, p: [1.35, 0.62, 2.25], l: [0.3, 0.47, 0.0] },
-  ];
-  return {
-    scene,
-    update(t) {
-      const s = S0 + V * (t - t0);
-      co.place(path, s, SHIFT);
-      front.setRings(1, 1);
-      follow(keys, t, front.F, 40);
-      const a = win(t, c.s(0) + 0.3, c.e(0) + 0.8, 0.2, 0.3);
-      if (a < 0.003) return;
-      const wc = front.pt(GA, 0, 0);
-      const top = front.pt(GA, front.rO, 0);
-      ui.draw.push((X, tt) => {
-        const p = screen(wc), q = screen(top);
-        const r = Math.max(60, Math.hypot(q.x - p.x, q.y - p.y) * 1.3) * (1 + 0.04 * Math.sin(tt * 7));
-        X.save();
-        X.globalAlpha = a;
-        X.lineWidth = 14;
-        X.strokeStyle = "#ff2d20";
-        X.shadowColor = "rgba(0,0,0,.3)";
-        X.shadowBlur = 10;
-        X.beginPath();
-        X.arc(p.x, p.y, r * (0.7 + 0.3 * ease(a)), 0, Math.PI * 2);
-        X.stroke();
-        X.restore();
-        arrow(X, p.x - r - 150, p.y - r - 120, Math.atan2(1, 1), 170, a, "#ff2d20", 30);
-        sparkles(X, p.x, p.y, r * 1.2, a, tt, 6, 21);
-      });
-    },
+  scene.background = new THREE.Color(0xcbe8d6);
+  const L = lights(scene, { sun: [1.6, 3.4, 3.4], target: [0, 1.1, 0], color: 0xfff6ea, power: 1.3, hemi: [0xffffff, 0x9aa6b5, 0.6], box: 1.8, env: 0.4 });
+  const wall = new THREE.Mesh(new THREE.PlaneGeometry(10, 7), M.wall);
+  wall.position.set(0, 1.2, -0.03);
+  wall.receiveShadow = true;
+  scene.add(wall);
+  const R = rig(scene, { real: true, coat: true });
+  // A switchboard and a wall clock (no numbers) beside it.
+  const sb = new THREE.Group();
+  sb.position.set(-0.5, 0.8, 0);
+  scene.add(sb);
+  box(0.27, 0.35, 0.035, M.white, 0, 0, 0, sb);
+  const rockers = [[-0.065, 0.075], [0.065, 0.075], [-0.065, -0.075], [0.065, -0.075]].map(([x, y]) => {
+    const p = new THREE.Group();
+    p.position.set(x, y, 0.025);
+    box(0.075, 0.1, 0.022, M.rocker, 0, 0, 0, p);
+    sb.add(p);
+    p.rotation.x = 0.3;
+    return p;
+  });
+  box(0.02, 0.02, 0.006, M.red, -0.065, 0.14, 0.02, sb);
+  const ck = new THREE.Group();
+  ck.position.set(-0.5, 1.7, 0.0);
+  scene.add(ck);
+  const face = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.025, 48), M.white);
+  face.rotation.x = Math.PI / 2;
+  face.castShadow = true;
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.016, 10, 48), M.navy);
+  ck.add(face, rim);
+  for (let i = 0; i < 12; i++) {
+    const d = box(0.012, i % 3 ? 0.02 : 0.035, 0.004, M.navy, 0, 0, 0.016, ck);
+    d.position.set(Math.sin((i / 12) * Math.PI * 2) * 0.12, Math.cos((i / 12) * Math.PI * 2) * 0.12, 0.016);
+    d.rotation.z = -(i / 12) * Math.PI * 2;
+  }
+  const hand = (len, w, ang) => {
+    const p = new THREE.Group();
+    p.position.z = 0.02;
+    box(w, len, 0.005, M.navy, 0, len / 2 - 0.01, 0, p);
+    p.rotation.z = ang;
+    ck.add(p);
   };
-}
-
-// ───────────── 2. ask: the coach rolls into the bend; no steering wheel ─────────────
-function ask(c) {
-  const scene = new THREE.Scene();
-  const path = makePath(6);
-  outdoor(scene, [-0.6, 0.6, 0.6], 6);
-  trackSet(scene, path, -16, 14);
-  trees(scene, path, TREES);
-  const co = coach(scene);
-  const T0 = c.s(0) - 0.6, T1 = c.e(0) + 0.6;
-  const keys = [{ t: c.s(0) - 0.4, p: [2.6, 4.6, -11.5], l: [-0.6, 0.6, -0.5] }, { t: c.e(0) + 0.4, p: [2.2, 5.6, -9.6], l: [-1.6, 0.5, 1.6] }];
-  // The bend's path in the air (for a 2D dotted arrow): s from 0.5 to 6.
-  const bend = [];
-  for (let s = 0.4; s <= 6.01; s += 0.4) bend.push(fp(path(s), 0, 2.6));
-  return {
-    scene,
-    update(t) {
-      co.place(path, lerp(-6.5, 1.8, clamp01((t - T0) / (T1 - T0))), SHIFT * clamp01(0));
-      glide(keys, t, 42);
-      const aW = win(t, c.s(0) + 0.15, c.e(0) + 0.5, 0.25, 0.2);
-      const aX = win(t, at(c, 0, 0.3), c.e(0) + 0.5, 0.15, 0.2);
-      const aQ = win(t, at(c, 0, 0.5), c.e(0) + 0.5, 0.3, 0.2);
-      const pts = bend.map(screen);
-      ui.draw.push((X) => {
-        steeringIcon(X, 540, 400, 110, aW);
-        cross(X, 540, 400, 170, aX);
-        if (aQ > 0.003) {
-          const n = Math.max(2, Math.round(pts.length * ease(aQ)));
-          X.save();
-          X.globalAlpha = aQ;
-          X.setLineDash([26, 20]);
-          X.lineCap = "round";
-          X.lineWidth = 20;
-          X.strokeStyle = "#ffffff";
-          X.beginPath();
-          pts.slice(0, n).forEach((p, i) => (i ? X.lineTo(p.x, p.y) : X.moveTo(p.x, p.y)));
-          X.stroke();
-          X.setLineDash([]);
-          X.restore();
-          const p1 = pts[n - 1], p0 = pts[n - 2];
-          arrow(X, p0.x, p0.y, Math.atan2(p1.y - p0.y, p1.x - p0.x), 90, aQ, "#ffffff", 26);
-          shout(X, "?", p1.x + 40, p1.y - 110, 170, aQ, "#ffd23c");
-        }
-      });
-    },
-  };
-}
-
-// ───────────── 3-4. build: two flat wheels, one solid axle, they spin together ─────────────
-function build(c) {
-  const scene = new THREE.Scene();
-  const path = makePath(6, true);
-  outdoor(scene, [0, 0.5, 0.6], 3);
-  trackSet(scene, path, -14, 16);
-  trees(scene, path, [[-6, 3, 1.2], [-3, -3.2, 1], [-9, -3, 1.3], [-12, 3.5, 1.2], [3, 3.4, 1], [6, -3.4, 1.2]]);
-  const ws = wheelset(scene, { taper: 0, flange: 0 });
-  const tL0 = at(c, 0, 0.3), tL1 = at(c, 0, 0.55), tR0 = at(c, 0, 0.5), tR1 = at(c, 0, 0.75);
-  const tA0 = at(c, 1, 0.22), tA1 = at(c, 1, 0.45), tRoll = at(c, 1, 0.6);
-  const keys = [
-    { t: c.s(0) - 0.4, p: [2.0, 2.1, 6.4], l: [0, 0.45, 0.2] },
-    { t: c.e(0), p: [1.5, 1.7, 5.4], l: [0, 0.48, 0.3] },
-    { t: c.e(1) + 0.5, p: [1.4, 1.65, 6.0], l: [0, 0.48, 1.1] },
-  ];
+  hand(0.08, 0.014, -2.1);
+  hand(0.115, 0.009, 0.6);
+  // Light spilling on the wall when the tube is on.
+  const pl = new THREE.PointLight(0xfff4e0, 0, 0, 2);
+  pl.position.set(0.05, 1.25, 0.45);
+  scene.add(pl);
+  scene.updateMatrixWorld(true);
+  const SP = R.starter.getWorldPosition(new V3());
+  const SPr = SP.clone().add(new V3(0.075, 0, 0));
+  const s0 = c.s(0);
+  const t0 = mode === "end" ? s0 - 0.35 : 0;
+  const keys = [{ t: t0, p: [0.5, 1.22, 4.1], l: [0.0, 1.03, 0] }, { t: c.e(0) + 0.3, p: [0.42, 1.12, 2.35], l: [0.1, 1.02, 0] }];
   return {
     scene,
     update(t) {
       glide(keys, t, 38);
-      const s = Math.max(0, t - tRoll) * 0.75;
-      ws.place(path, s, 0);
-      // Wheels drop in one by one, then the axle slides through.
-      [[tL0, tL1], [tR0, tR1]].forEach(([a, b], i) => {
-        const f = k(t, a, b);
-        const g = ws.wheels[i].group;
-        g.visible = f > 0.01;
-        const sc = Math.max(0.001, f * (1 + 0.12 * Math.sin(f * Math.PI)));
-        g.scale.set(ws.wheels[i].side * sc, sc, sc);
-        g.position.y = (1 - f) * 0.7;
-      });
-      const ax = k(t, tA0, tA1);
-      ws.axle.visible = ax > 0.01;
-      ws.axle.scale.x = Math.max(0.001, ax);
-      // Before the axle is in, the wheels just sit (no spin).
-      if (t < tRoll) ws.spin.rotation.x = 0;
-      ui.label("flat", "தட்டையான சக்கரம்", ws.pt(GA, R0 + 0.02), win(t, c.s(1), tA0 + 0.1, 0.25, 0.2), "cool");
-      ui.label("axle", "ஒரே கம்பி", ws.pt(0, 0.05), win(t, tA1, tRoll + 0.3, 0.25, 0.2));
-      ui.label("one", "ஒன்னா சுத்தும்", ws.pt(0, 0.05), win(t, tRoll + 0.2, c.e(1) + 0.5, 0.25, 0.2), "good");
-      ui.draw.push((X) => tick(X, 540, 420, 120, win(t, tRoll + 0.3, c.e(1) + 0.5, 0.15, 0.2)));
-    },
-  };
-}
-
-// ───────────── 5-7. curve: the bend; the outer rail is longer, both wheels turn the same ─────────────
-function curve(c) {
-  const scene = new THREE.Scene();
-  const path = makePath(6);
-  outdoor(scene, [-1.2, 0.4, 2.4], 7);
-  trackSet(scene, path, -14, 14);
-  trees(scene, path, TREES);
-  const ws = wheelset(scene, { taper: 0, flange: 0 });
-  const out = strip(scene, path, 0, 7.5, 1, mats().paintOut);
-  const inn = strip(scene, path, 0, 7.5, -1, mats().paintIn);
-  const T0 = c.s(0) - 0.6, T1 = c.e(2) + 0.6;
-  const keys = [
-    { t: c.s(0) - 0.4, p: [1.7, 2.3, -8.2], l: [0, 0.45, -2.6] },
-    { t: c.e(0), p: [3.0, 5.6, -5.6], l: [-0.6, 0.3, 1.0] },
-    { t: at(c, 1, 0.6), p: [4.0, 9.6, -3.6], l: [-1.7, 0, 3.0] },
-    { t: c.e(2) + 0.5, p: [2.4, 6.0, -3.0], l: [-0.6, 0.25, 2.0] },
-  ];
-  return {
-    scene,
-    update(t) {
-      glide(keys, t, 40);
-      const s = lerp(-4.2, 2.4, clamp01((t - T0) / (T1 - T0)));
-      ws.place(path, s, 0);
-      const g = k(t, at(c, 1, 0.05), at(c, 1, 0.55));
-      out.grow(g);
-      inn.grow(g);
-      const a6 = win(t, at(c, 1, 0.35), c.e(1) + 0.3, 0.25, 0.2);
-      ui.label("long", "வெளி Rail: நீளம்", fp(path(6.6), GA, RT), a6, "hot");
-      ui.label("short", "உள்: குட்டை", fp(path(3.6), -GA, RT), a6, "cool");
-      ui.label("far", "அதிக தூரம் போகணும்", ws.pt(GA, R0), win(t, c.s(2), at(c, 2, 0.5), 0.25, 0.2), "hot");
-      ui.label("same", "ரெண்டும் ஒரே சுத்து", ws.pt(0, 0.05), win(t, at(c, 2, 0.5), c.e(2) + 0.5, 0.25, 0.2), "cool");
-    },
-  };
-}
-
-// ───────────── 8. skid: flat wheels scrub and squeal on the bend ─────────────
-function skid(c) {
-  const scene = new THREE.Scene();
-  const path = makePath(6);
-  const P = path(2.4).p;
-  outdoor(scene, [P.x, 0.4, P.z], 3);
-  trackSet(scene, path, -8, 12);
-  trees(scene, path, TREES);
-  const ws = wheelset(scene, { taper: 0, flange: 0 });
-  const scO = strip(scene, path, 1.2, 3.8, 1, mats().scrub, 80);
-  const scI = strip(scene, path, 1.2, 3.8, -1, mats().scrub, 80);
-  const sparks = sparkPool(scene, 44);
-  const sparks2 = sparkPool(scene, 30);
-  const F = path(2.4);
-  const keys = [
-    { t: c.s(0) - 0.4, p: fp(F, 2.8, 1.15, 2.2).toArray(), l: fp(F, 0.25, 0.35, 0).toArray() },
-    { t: c.e(0) + 0.4, p: fp(F, 2.1, 0.8, 1.7).toArray(), l: fp(F, 0.35, 0.33, 0.1).toArray() },
-  ];
-  return {
-    scene,
-    update(t) {
-      glide(keys, t, 40);
-      const s = 1.8 + (t - c.s(0)) * 0.3;
-      const jit = 0.008 * Math.sin(t * 47) * win(t, c.s(0), c.e(0) + 1, 0.3, 0.3);
-      ws.place(path, s, jit);
-      ws.root.rotateY(0.025 * Math.sin(t * 31));
-      scO.grow((s - 1.2) / 2.6);
-      scI.grow((s - 1.2) / 2.6);
-      const Fs = path(s);
-      const amt = win(t, at(c, 0, 0.1), c.e(0) + 0.6, 0.3, 0.3);
-      const back = Fs.t.clone().multiplyScalar(-1).addScaledVector(Fs.o, 0.4).normalize();
-      sparks(t, fp(Fs, GA, RT + 0.01), back, amt);
-      sparks2(t + 0.37, fp(Fs, -GA, RT + 0.01), Fs.t.clone().multiplyScalar(-1).addScaledVector(Fs.o, -0.4).normalize(), amt * 0.7);
-      const cp = fp(Fs, GA + 0.1, RT);
-      ui.label("slip", "வழுக்குது!", cp, win(t, at(c, 0, 0.15), c.e(0) + 0.4, 0.25, 0.2), "hot");
-      ui.draw.push((X) => {
-        const p = screen(fp(Fs, GA, RT + 0.45));
-        const sh = 0.06 * Math.sin(t * 40);
-        shout(X, "கிரீச்!", Math.min(820, p.x + 170), p.y - 300, 120, win(t, at(c, 0, 0.55), c.e(0) + 0.5, 0.12, 0.2), "#ffd23c", "#b3121a", -0.12 + sh);
-        cross(X, 540, 400, 150, win(t, at(c, 0, 0.7), c.e(0) + 0.5, 0.15, 0.2));
+      const b = blinkAt(t, s0);
+      R.light(t, b.lit);
+      R.heat(b.heat);
+      R.bend(b.shut);
+      rockers[0].rotation.x = t > s0 + 0.08 ? -0.3 : 0.3;
+      L.hemi.intensity = 0.6 + 0.45 * b.lit;
+      L.sun.intensity = 1.3 + 0.5 * b.lit;
+      pl.intensity = 2.5 * b.lit;
+      const a = win(t, s0 + 0.3, c.e(0) + 0.8, 0.2, 0.3);
+      if (a < 0.003) return;
+      ui.draw.push((X, tt) => {
+        const p = screen(SP), q = screen(SPr);
+        ring(X, p, Math.max(70, Math.hypot(q.x - p.x, q.y - p.y) * 1.6), a, tt);
       });
     },
   };
 }
 
-// ───────────── 9-10. flange: a lip on the inside; it rubs the outer rail and wears ─────────────
-function flangeScene(c) {
+// ───────────── 2-5. A plain glass tube with gas, straight to a switch: nothing ─────────────
+function tubeScene(c) {
+  const M = mats();
   const scene = new THREE.Scene();
-  const path = makePath(6);
-  outdoor(scene, [0, 0.4, 1.2], 3.5);
-  trackSet(scene, path, -10, 14);
-  trees(scene, path, TREES);
-  const ws = wheelset(scene, { taper: 0, flange: 0 });
-  const sparks = sparkPool(scene, 44);
-  const tF0 = at(c, 0, 0.3), tF1 = at(c, 0, 0.6);
-  const tS0 = c.s(1) + 0.05, tS1 = at(c, 1, 0.3);
-  // Front view (in the wheelset's frame), then in close on the outer wheel and the rail.
+  lab(scene);
+  const R = rig(scene);
+  R.fils.forEach((f) => (f.visible = false));
+  R.choke.visible = R.starter.visible = R.w.LA.visible = R.w.LC.visible = false;
+  R.bridge(false);
+  const wires = [R.w.RA, R.w.RB, R.w.RC, R.w.RET, R.sw];
+  // Gas and mercury vapour inside the tube.
+  const gas = dots(scene, 30, M.gas, 0.009, 8), hg = dots(scene, 20, M.hg, 0.011, 10);
+  gas.castShadow = hg.castShadow = false;
+  const atoms = (m, n, seed, t, a) => {
+    for (let i = 0; i < n; i++) {
+      if (a < 0.02 || hash(i, seed + 5) > a) {
+        HIDE(m, i);
+        continue;
+      }
+      const ang = hash(i, seed) * 6.283 + t * 0.7 * (hash(i, seed + 1) - 0.5);
+      const rr = 0.045 * Math.sqrt(hash(i, seed + 2));
+      const y = lerp(YB + 0.12, YT - 0.12, fract(hash(i, seed + 3) + 0.012 * Math.sin(t * 1.4 + i)));
+      setDot(m, i, Math.cos(ang) * rr, y, TZ + Math.sin(ang) * rr, 1);
+    }
+    m.instanceMatrix.needsUpdate = true;
+  };
+  const tPop0 = at(c, 0, 0.12), tPop1 = at(c, 0, 0.5);
+  const tGas = c.s(1) + 0.1, tWire = c.s(2) + 0.05, tFlip = at(c, 2, 0.35), tNo = at(c, 2, 0.75);
   const keys = [
-    { t: c.s(0) - 0.4, p: [0.1, 0.95, 4.2], l: [0.05, 0.45, 0] },
-    { t: c.e(0), p: [0.35, 0.8, 3.6], l: [0.1, 0.42, 0] },
-    { t: at(c, 1, 0.45), p: [1.25, 0.72, 2.0], l: [0.45, 0.32, 0] },
-    { t: c.e(1) + 0.4, p: [1.35, 0.7, 1.85], l: [0.47, 0.3, 0] },
+    { t: c.s(0) - 0.4, p: [0.9, 1.6, 4.6], l: [0, 1.05, 0] },
+    { t: c.e(0), p: [0.5, 1.4, 3.7], l: [0, 1.05, 0] },
+    { t: at(c, 1, 0.45), p: [0.24, 1.34, 1.45], l: [0, 1.2, TZ] },
+    { t: at(c, 2, 0.35), ...WIDE },
+    { t: c.e(3) + 0.5, ...WIDE2 },
   ];
   return {
     scene,
     update(t) {
-      const s = 0.6 + (t - c.s(0)) * 0.12;
+      glide(keys, t, 36);
+      const pop = k(t, tPop0, tPop1);
+      R.tube.scale.setScalar(Math.max(0.001, pop * (1 + 0.12 * Math.sin(pop * Math.PI))));
+      const ga = k(t, tGas, tGas + 0.8);
+      atoms(gas, 30, 11, t, ga);
+      atoms(hg, 20, 23, t, ga);
+      const wOn = t > tWire;
+      wires.forEach((w) => (w.visible = wOn));
+      R.switchOn(k(t, tFlip, tFlip + 0.15));
+      if (t > tFlip) R.queue(t, tFlip + 0.1);
+      else R.flow(t, "A", 0);
+      R.light(t, 0, 0);
+      R.heat(0);
+      ui.label("gas", "கேஸ்", new V3(0.02, 1.42, TZ + 0.03), win(t, tGas + 0.3, c.e(1) + 0.2, 0.25, 0.2), "cool");
+      ui.label("hg", "பாதரச ஆவி", new V3(-0.01, 1.04, TZ + 0.03), win(t, at(c, 1, 0.45), c.e(1) + 0.2, 0.25, 0.2), "");
+      ui.label("sw", "ஸ்விட்ச்", new V3(SW[0], SW[1] + 0.12, TZ), win(t, tWire + 0.2, tNo, 0.25, 0.2), "");
+      ui.label("no", "கரண்ட் பாயாது", new V3(0, 1.0, TZ), win(t, tNo, c.e(3) + 0.4, 0.25, 0.2), "hot");
+      const sp = screen(new V3(SW[0], SW[1], TZ));
+      ui.draw.push((X, tt) => {
+        sparkles(X, sp.x, sp.y, 110, win(t, tWire, tWire + 0.9, 0.1, 0.4), tt, 7, 5);
+        cross(X, 540, 400, 150, win(t, tNo, c.e(3) + 0.4, 0.15, 0.2));
+      });
+    },
+  };
+}
+
+// ───────────── 6-7. A filament at each end warms up; still no light ─────────────
+function filamentScene(c) {
+  const scene = new THREE.Scene();
+  lab(scene);
+  const R = rig(scene);
+  R.choke.visible = R.starter.visible = false;
+  R.switchOn(1);
+  const tF0 = at(c, 0, 0.12), tF1 = at(c, 0, 0.4);
+  const keys = [
+    { t: c.s(0) - 0.4, ...WIDE2 },
+    { t: at(c, 0, 0.5), p: [0.26, 0.62, 1.0], l: [0, 0.53, TZ] },
+    { t: c.e(0), p: [0.2, 0.6, 0.9], l: [0, 0.53, TZ] },
+    { t: at(c, 1, 0.5), ...WIDE },
+    { t: c.e(1) + 0.5, ...WIDE2 },
+  ];
+  return {
+    scene,
+    update(t) {
+      glide(keys, t, 36);
       const f = k(t, tF0, tF1);
-      ws.setFlange(f);
-      const sh = FL_SHIFT * k(t, tS0, tS1);
-      const rub = t > tS1 ? 1 : 0;
-      ws.place(path, s, sh - rub * 0.002 * (1 + Math.sin(t * 53)));
-      follow(keys, t, path(s), 40);
-      const Fs = ws.F;
-      ui.label("lip", "விளிம்பு", ws.pt(GA - TW / 2 - FW / 2, RF), win(t, tF1 - 0.1, c.e(0) + 0.3, 0.25, 0.2), "good");
-      if (sh > 0.001) ui.draw.push((X) => {
-        const a = win(t, tS0, tS1 + 0.4, 0.2, 0.2);
-        const p0 = screen(ws.pt(0, 0.55)), p1 = screen(ws.pt(0.35, 0.55));
-        arrow(X, p0.x, p0.y, Math.atan2(p1.y - p0.y, p1.x - p0.x), 180, a, "#ffffff", 30);
-      });
-      const amt = win(t, tS1, c.e(1) + 0.6, 0.15, 0.3);
-      sparks(t, fp(Fs, GA - 0.04, RT - 0.02), Fs.t.clone().multiplyScalar(-1).addScaledVector(Fs.o, -0.5).normalize(), amt);
-      ui.label("wear", "உரசி தேயுது", fp(Fs, GA - 0.04, RT + 0.02), win(t, tS1 + 0.2, c.e(1) + 0.4, 0.25, 0.2), "hot");
-      ui.draw.push((X) => cross(X, 540, 400, 150, win(t, at(c, 1, 0.6), c.e(1) + 0.4, 0.15, 0.2)));
+      R.fils.forEach((g) => g.scale.setScalar(Math.max(0.001, f * (1 + 0.3 * Math.sin(f * Math.PI)))));
+      R.flow(t, "A", k(t, at(c, 0, 0.4), at(c, 0, 0.55)));
+      R.heat(k(t, at(c, 0, 0.5), at(c, 0, 0.9)));
+      R.light(t, 0, 0);
+      ui.label("fil", "ஃபிலமென்ட்", new V3(0, FB + 0.01, TZ + 0.02), win(t, at(c, 0, 0.3), at(c, 0, 0.62), 0.25, 0.2), "cool");
+      ui.label("hot", "சூடாகுது", new V3(0, FB + 0.01, TZ + 0.02), win(t, at(c, 0, 0.64), c.e(0) + 0.3, 0.25, 0.2), "hot");
+      ui.label("volt", "வோல்டேஜ் பத்தல", new V3(0, 1.0, TZ), win(t, c.s(1) + 0.5, c.e(1) + 0.4, 0.25, 0.2), "hot");
+      ui.draw.push((X) => cross(X, 540, 400, 150, win(t, c.s(1) + 0.3, c.e(1) + 0.4, 0.15, 0.2)));
     },
   };
 }
 
-// ───────────── 11-14. cone: the treads become cones; on the bend the wheelset slides out; rings ─────────────
-function coneScene(c) {
+// ───────────── 8-10. The choke; cut its current: a voltage kick; an arc ─────────────
+function chokeScene(c) {
   const scene = new THREE.Scene();
-  const path = makePath(6);
-  outdoor(scene, [0, 0.4, 0], 3.5);
-  trackSet(scene, path, -12, 14);
-  trees(scene, path, TREES);
-  const ws = wheelset(scene, { taper: 0, flange: 1 });
-  const tT0 = at(c, 0, 0.4), tT1 = at(c, 0, 0.9);
-  const tSh0 = at(c, 2, 0.2), tSh1 = at(c, 2, 0.75);
-  const tO0 = at(c, 3, 0.05), tO1 = at(c, 3, 0.3), tI0 = at(c, 3, 0.45), tI1 = at(c, 3, 0.7);
+  lab(scene);
+  const R = rig(scene);
+  R.starter.visible = false;
+  R.switchOn(1);
+  const tIn0 = at(c, 0, 0.08), tIn1 = at(c, 0, 0.45);
+  const tSnap = at(c, 1, 0.45);
+  const tArc = c.s(2) + 0.15;
   const keys = [
-    { t: c.s(0) - 0.4, p: [1.0, 0.95, 3.7], l: [0, 0.45, 0] },
-    { t: at(c, 1, 0.5), p: [0.45, 0.8, 3.4], l: [0, 0.48, 0] },
-    { t: c.s(2), p: [0.15, 0.85, 3.5], l: [0.05, 0.45, 0] },
-    { t: at(c, 3, 0.25), p: [1.9, 1.25, 2.7], l: [0.1, 0.42, 0] },
-    { t: c.e(3) + 0.4, p: [2.1, 1.35, 2.4], l: [0.12, 0.42, 0] },
+    { t: c.s(0) - 0.4, p: [0.78, 1.52, 1.55], l: [0.42, 1.28, TZ] },
+    { t: c.e(0), p: [0.62, 1.4, 1.15], l: [0.45, 1.28, TZ] },
+    { t: at(c, 1, 0.35), p: [0.35, 1.45, 3.5], l: [0.0, 1.12, 0] },
+    { t: c.e(1), p: [0.3, 1.42, 3.7], l: [0.0, 1.1, 0] },
+    { t: at(c, 2, 0.4), p: [0.5, 1.32, 3.65], l: [0.04, 1.14, 0] },
+    { t: c.e(2) + 0.5, p: [0.4, 1.28, 3.45], l: [0.04, 1.14, 0] },
   ];
-  // Wheelset position: on the straight for 11-12, into the bend for 13-14.
-  const sAt = (t) => (t < c.s(2) ? lerp(-1.4, -0.15, clamp01((t - c.s(0) + 0.5) / (c.s(2) - c.s(0) + 0.5))) : lerp(-0.15, 0.9, clamp01((t - c.s(2)) / (c.e(3) + 0.6 - c.s(2)))));
+  const brk = new V3(ST[0], 1.2, TZ);
   return {
     scene,
     update(t) {
-      const s = sAt(t);
-      ws.setTaper(TAPER * k(t, tT0, tT1));
-      ws.setFlange(1);
-      const sh = SHIFT * k(t, tSh0, tSh1);
-      ws.place(path, s, sh);
-      ws.setRings(k(t, tI0, tI1), k(t, tO0, tO1));
-      follow(keys, t, path(s), 40);
-      ui.draw.push((X, tt) => sparkles(X, 540, 820, 330, win(t, tT1 - 0.3, tT1 + 1.0, 0.2, 0.4), tt, 9, 4));
-      // 12: big on the inside, small on the outside (diameter bars on the right wheel).
-      const a12 = win(t, c.s(1), c.e(1) + 0.3, 0.25, 0.2);
-      const xi = GA - TW / 2 + 0.012, xo = GA + TW / 2 - 0.012;
-      const rIn = R0 + (TAPER * TW) / 2, rOut = R0 - (TAPER * TW) / 2;
-      ui.label("big", "பெருசு", ws.pt(-xi, rIn), a12, "");
-      ui.label("small", "சின்னது", ws.pt(xo, rOut), a12, "cool");
-      if (a12 > 0.003) ui.draw.push((X) => {
-        X.save();
-        X.globalAlpha = a12;
-        X.lineCap = "round";
-        for (const [x, r, col] of [[-xi, rIn, "#ffb000"], [xo, rOut, "#1f9bff"]]) {
-          const p = screen(ws.pt(x, r + 0.005)), q = screen(ws.pt(x, -r - 0.005));
-          X.lineWidth = 12;
-          X.strokeStyle = "#ffffff";
+      glide(keys, t, 36);
+      const inn = k(t, tIn0, tIn1);
+      R.choke.position.x = CH[0] + (1 - inn) * 0.9;
+      R.w.RB.visible = t < tIn0 + 0.1;
+      R.snap(k(t, tSnap, tSnap + 0.2));
+      const cur = k(t, at(c, 0, 0.6), at(c, 0, 0.9)) * (t < tSnap ? 1 : 0);
+      const arc = k(t, tArc, tArc + 0.15);
+      R.flow(t, arc > 0.01 ? "B" : "A", Math.max(cur, arc));
+      R.heat(Math.max(cur, 0.45 * arc));
+      R.light(t, 0.9 * arc, arc);
+      const cw = new V3(CH[0], CH[1] + 0.05, TZ + 0.08);
+      ui.label("coil", "காப்பர் சுருள்", cw, win(t, at(c, 0, 0.55), c.e(0) + 0.3, 0.25, 0.2), "");
+      ui.label("kick", "பெரிய வோல்டேஜ்!", new V3(CH[0], CH[1] + 0.2, TZ), win(t, tSnap + 0.1, c.e(1) + 0.3, 0.2, 0.2), "hot");
+      ui.label("arc", "மின்னல் பொறி", new V3(0, 1.0, TZ), win(t, tArc + 0.3, c.e(2) + 0.4, 0.25, 0.2), "good");
+      const cp = screen(new V3(CH[0], CH[1], TZ)), bp = screen(brk);
+      ui.draw.push((X, tt) => {
+        sparkles(X, bp.x, bp.y, 80, win(t, tSnap, tSnap + 0.8, 0.08, 0.4), tt, 7, 9);
+        bolt(X, cp.x - 10, cp.y, 95, win(t, tSnap + 0.05, c.e(1) + 0.3, 0.12, 0.2));
+        tick(X, 540, 400, 130, win(t, at(c, 2, 0.5), c.e(2) + 0.4, 0.15, 0.2));
+      });
+    },
+  };
+}
+
+// ───────────── 11-13. The starter: its strip bends shut, then springs open ─────────────
+function starterScene(c) {
+  const scene = new THREE.Scene();
+  lab(scene);
+  const R = rig(scene);
+  R.bridge(false);
+  R.switchOn(1);
+  const tIn0 = at(c, 0, 0.45), tIn1 = at(c, 0, 0.75);
+  const tClose0 = at(c, 1, 0.5), tClose1 = at(c, 1, 0.72);
+  const tOpen0 = at(c, 2, 0.12), tOpen1 = at(c, 2, 0.22);
+  const tArc = at(c, 2, 0.42);
+  const keys = [
+    { t: c.s(0) - 0.4, ...WIDE },
+    { t: at(c, 0, 0.4), p: [-0.12, 1.42, 1.75], l: [-0.38, 1.2, TZ] },
+    { t: c.e(0), p: [-0.3, 1.3, 0.85], l: [-0.42, 1.2, TZ] },
+    { t: at(c, 1, 0.4), p: [-0.33, 1.25, 0.72], l: [-0.42, 1.19, TZ] },
+    { t: at(c, 2, 0.25), p: [-0.32, 1.26, 0.78], l: [-0.42, 1.19, TZ] },
+    { t: at(c, 2, 0.62), ...WIDE },
+    { t: c.e(2) + 0.5, ...WIDE2 },
+  ];
+  return {
+    scene,
+    update(t) {
+      glide(keys, t, 36);
+      const pop = k(t, tIn0, tIn1);
+      R.starter.visible = pop > 0.001;
+      R.starter.scale.setScalar(Math.max(0.001, pop * (1 + 0.2 * Math.sin(pop * Math.PI))));
+      R.canOpacity(lerp(1, 0.22, k(t, at(c, 1, 0.05), at(c, 1, 0.3))));
+      const shut = k(t, tClose0, tClose1) * (1 - k(t, tOpen0, tOpen1));
+      R.bend(shut);
+      const arc = k(t, tArc, tArc + 0.12);
+      const cur = shut > 0.95 ? 1 : 0;
+      R.flow(t, arc > 0.01 ? "B" : "A", Math.max(cur, arc));
+      R.heat(Math.max(k(t, tClose1, tClose1 + 0.6) * (1 - k(t, tOpen1, tOpen1 + 0.6)), 0.45 * arc));
+      R.light(t, 0.9 * arc, arc);
+      const tipW = R.tip.getWorldPosition(new V3());
+      const top = R.starter.getWorldPosition(new V3()).add(new V3(0, 0.1, 0));
+      ui.label("st", "ஸ்டார்ட்டர்", top, win(t, tIn1, c.e(0) + 0.2, 0.25, 0.2), "good");
+      ui.label("strip", "வளையுற ஸ்ட்ரிப்", tipW, win(t, at(c, 1, 0.25), at(c, 1, 0.68), 0.25, 0.15), "cool");
+      ui.label("shut", "ஒட்டிக்கிச்சு", tipW, win(t, tClose1, c.e(1) + 0.2, 0.2, 0.15), "good");
+      ui.label("open", "விலகிருச்சு!", tipW, win(t, tOpen1, at(c, 2, 0.5), 0.15, 0.15), "hot");
+      ui.label("on", "லைட் ஆன்", new V3(0, 1.0, TZ), win(t, at(c, 2, 0.62), c.e(2) + 0.4, 0.25, 0.2), "good");
+      const tp = screen(tipW), cp = screen(new V3(CH[0], CH[1], TZ));
+      ui.draw.push((X, tt) => {
+        sparkles(X, tp.x, tp.y, 90, win(t, tOpen1 - 0.05, tOpen1 + 0.7, 0.08, 0.4), tt, 7, 4);
+        bolt(X, cp.x - 10, cp.y, 80, win(t, tArc - 0.1, tArc + 0.8, 0.1, 0.3));
+        tick(X, 540, 400, 130, win(t, at(c, 2, 0.7), c.e(2) + 0.4, 0.15, 0.2));
+      });
+    },
+  };
+}
+
+// ───────────── 14-15. The miss: the kick fails, the starter closes and tries again ─────────────
+function missScene(c) {
+  const scene = new THREE.Scene();
+  lab(scene);
+  const R = rig(scene);
+  R.bridge(false);
+  R.switchOn(1);
+  R.canOpacity(0.3);
+  const e1 = at(c, 0, 0.55), c2 = at(c, 0, 0.8), e2 = at(c, 1, 0.22), c3 = at(c, 1, 0.32), e3 = at(c, 1, 0.55);
+  const FL = 0.16;
+  const keys = [{ t: c.s(0) - 0.4, p: [0.6, 1.42, 4.75], l: [0.02, 0.98, 0] }, { t: c.e(1) + 0.5, p: [0.3, 1.32, 4.4], l: [0.02, 0.99, 0] }];
+  return {
+    scene,
+    update(t) {
+      glide(keys, t, 36);
+      const shut = t < e1 || (t >= c2 && t < e2) || (t >= c3 && t < e3);
+      const on = t >= e3;
+      const flash = (t >= e1 && t < e1 + FL) || (t >= e2 && t < e2 + FL);
+      R.bend(shut ? 1 : 0);
+      R.flow(t, on ? "B" : "A", shut || on ? 1 : 0);
+      R.heat(shut ? 1 : on ? 0.45 : 0.25);
+      R.light(t, on ? Math.min(1, 0.7 + (t - e3) * 2) : flash ? 0.75 : 0, on || flash ? 1 : 0);
+      const sTop = R.starter.getWorldPosition(new V3()).add(new V3(0, 0.1, 0));
+      ui.label("miss", "பொறி பிடிக்கல", new V3(0, 1.0, TZ), win(t, e1 + 0.15, c2 + 0.4, 0.2, 0.2), "hot");
+      ui.label("again", "திரும்ப ஒட்டுது", sTop, win(t, c.s(1), e2 + 0.1, 0.2, 0.15), "cool");
+      ui.label("blink", "மின்னுது!", new V3(0, 1.0, TZ), win(t, e2 + 0.1, c.e(1) + 0.4, 0.2, 0.2), "good");
+      const cp = screen(new V3(CH[0], CH[1], TZ));
+      ui.draw.push((X) => {
+        for (const e of [e1, e2, e3]) bolt(X, cp.x - 10, cp.y, 70, win(t, e - 0.05, e + 0.45, 0.05, 0.2));
+        const pa = win(t, e1 + 0.05, c.e(1) + 0.5, 0.15, 0.2);
+        if (pa > 0.003) {
+          X.globalAlpha = pa * 0.94;
+          X.fillStyle = "#ffffff";
+          X.strokeStyle = "#14213d";
+          X.lineWidth = 6;
           X.beginPath();
-          X.moveTo(p.x, p.y);
-          X.lineTo(q.x, q.y);
+          X.roundRect(220, 215, 640, 245, 40);
+          X.fill();
           X.stroke();
-          X.lineWidth = 7;
-          X.strokeStyle = col;
-          X.stroke();
+          X.globalAlpha = 1;
         }
-        X.restore();
-        shout(X, "(நிஜத்துல சாய்வு ரொம்ப லேசு)", 540, 330, 44, a12, "#14213d", "#ffffff");
+        X.textAlign = "center";
+        X.font = '64px "Pop"';
+        X.lineWidth = 12;
+        X.lineJoin = "round";
+        [[e1, 330, 0], [e2, 540, 0], [e3, 750, 1]].forEach(([e, x, ok], i) => {
+          const a = win(t, e + 0.05, c.e(1) + 0.5, 0.15, 0.2);
+          if (a < 0.003) return;
+          X.globalAlpha = a;
+          X.strokeStyle = "#14213d";
+          X.strokeText(String(i + 1), x, 300);
+          X.fillStyle = "#ffffff";
+          X.fillText(String(i + 1), x, 300);
+          X.globalAlpha = 1;
+          (ok ? tick : cross)(X, x, 400, 100, a);
+        });
       });
-      // 13: the wheelset slides outward on the bend.
-      const a13 = win(t, tSh0 - 0.1, c.e(2) + 0.3, 0.25, 0.2);
-      if (a13 > 0.003) ui.draw.push((X) => {
-        const p0 = screen(ws.pt(-0.05, 0.6)), p1 = screen(ws.pt(0.35, 0.6));
-        arrow(X, p0.x, p0.y, Math.atan2(p1.y - p0.y, p1.x - p0.x), 190, a13, "#ffffff", 32);
-      });
-      ui.label("out", "வெளிய நகருது", ws.pt(0.15, 0.7), a13, "");
-      // 14: the contact circles.
-      ui.label("ro", "பெரிய வட்டம்", ws.pt(GA - ws.shift, ws.rO), win(t, tO1 - 0.1, c.e(3) + 0.4, 0.25, 0.2), "");
-      ui.label("ri", "சின்ன வட்டம்", ws.pt(-GA - ws.shift, ws.rI), win(t, tI1 - 0.1, c.e(3) + 0.4, 0.25, 0.2), "cool");
     },
   };
 }
 
-// ───────────── 15. roll: one turn each, the outer wheel goes further: it steers itself ─────────────
-function roll(c) {
-  const scene = new THREE.Scene();
-  const path = makePath(6);
-  outdoor(scene, [-0.9, 0.4, 2.4], 5);
-  trackSet(scene, path, -10, 14);
-  trees(scene, path, TREES);
-  const ws = wheelset(scene, { taper: TAPER, flange: 1 });
-  const S0 = 0.2, S1 = 4.8;
-  const out = strip(scene, path, S0, S0 + 6, 1, mats().paintOut, 150);
-  const inn = strip(scene, path, S0, S0 + 6, -1, mats().paintIn, 150);
-  const T0 = c.s(0) - 0.5, T1 = c.e(0) + 0.6;
-  const keys = [
-    { t: c.s(0) - 0.4, p: [3.0, 3.0, -1.4], l: [-0.1, 0.4, 1.0] },
-    { t: c.e(0) + 0.5, p: [2.9, 3.9, 0.6], l: [-1.2, 0.35, 3.4] },
-  ];
-  return {
-    scene,
-    update(t) {
-      glide(keys, t, 42);
-      const s = lerp(S0, S1, clamp01((t - T0) / (T1 - T0)));
-      ws.place(path, s, SHIFT);
-      ws.setRings(1, 1);
-      out.grow((s - S0) / 6);
-      inn.grow((s - S0) / 6);
-      ui.label("one", "ஒரே சுத்து", ws.pt(0, 0.08), win(t, c.s(0), at(c, 0, 0.45), 0.25, 0.2), "cool");
-      ui.label("far", "வெளி: அதிக தூரம்", fp(path(Math.max(S0 + 0.3, s - 1.6)), GA, RT), win(t, at(c, 0, 0.3), at(c, 0, 0.75), 0.25, 0.2), "");
-      ui.label("self", "தானா திரும்புது!", ws.pt(0, 0.08), win(t, at(c, 0, 0.65), c.e(0) + 0.5, 0.25, 0.2), "good");
-      ui.draw.push((X) => tick(X, 540, 400, 130, win(t, at(c, 0, 0.7), c.e(0) + 0.5, 0.15, 0.2)));
-    },
-  };
-}
-
-// ───────────── 16-17. cups: two paper cups glued rim to rim roll round a bend by themselves ─────────────
-const CG = 0.3; // cup track half gauge
-const CUP_H = 0.4, CUP_RIM = 0.29, CUP_BOT = 0.2, CUP_SL = (CUP_RIM - CUP_BOT) / CUP_H;
-const C_RT = 0.1; // ruler top
-const C_SHIFT = 0.035;
-function cups(c) {
+// ───────────── 16-17. Inside: mercury vapour gives UV, the white coating turns it into light ─────────────
+function uvScene(c) {
   const M = mats();
   const scene = new THREE.Scene();
-  scene.background = sky("#bfe3ff", "#fff3df");
-  const path = makePath(2.4);
-  lights(scene, { sun: [2.5, 6, 3.5], target: [-0.6, 0.2, 0.6], color: 0xffffff, power: 2.2, hemi: [0xffffff, 0x9a8a70, 0.9], box: 3.6, env: 0.55 });
-  const table = mesh(new THREE.PlaneGeometry(40, 40), M.table, false);
-  table.receiveShadow = true;
-  table.rotation.x = -Math.PI / 2;
-  scene.add(table);
-  // Two yellow rulers bent round a bend, as the rails.
-  for (const side of [-1, 1]) scene.add(mesh(sweep(path, -4, 5, 160, [[-0.035, 0], [0.035, 0], [0.035, C_RT], [-0.035, C_RT]], side * CG, 0), M.ruler));
-  // The cups: two truncated cones, big ends (rims) glued in the middle, a strip of tape round the joint.
-  const root = new THREE.Group(), tilt = new THREE.Group(), spin = new THREE.Group();
-  root.add(tilt);
-  tilt.add(spin);
-  scene.add(root);
-  const cg = new THREE.CylinderGeometry(CUP_BOT, CUP_RIM, CUP_H, 64, 1);
-  cg.rotateZ(-Math.PI / 2);
-  const halves = [-1, 1].map((side) => {
-    const m = mesh(cg, [M.cup, M.cupEnd, M.cupEnd]);
-    m.scale.x = side;
-    spin.add(m);
-    return m;
+  lab(scene, [0, 0, 0], 1);
+  const r = 0.15, h = 1.0;
+  // The tube cut open: the back half of the glass and of the white coating, a faint front half.
+  const back = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 64, 1, true, Math.PI / 2, Math.PI), glassMat(0.4));
+  const coatM = std(0xf3f5f8, { roughness: 0.8, emissive: 0xfff8e8, emissiveIntensity: 0, side: THREE.DoubleSide });
+  const coat = new THREE.Mesh(new THREE.CylinderGeometry(r - 0.01, r - 0.01, h, 64, 1, true, Math.PI / 2, Math.PI), coatM);
+  coat.receiveShadow = true;
+  const front = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 64, 1, true, -Math.PI / 2, Math.PI), glassMat(0.1));
+  scene.add(back, coat, front);
+  for (const s of [-1, 1]) box(0.012, h, 0.004, M.white, s * (r - 0.005), 0, 0.0, scene).castShadow = false;
+  // The arc down the middle.
+  const core = basic(0xffffff), sheath = basic(0xb48cff, { transparent: true, opacity: 0.55, depthWrite: false });
+  const arcs = [0, 1, 2].map((i) => {
+    const g = new THREE.Group();
+    g.add(new THREE.Mesh(arcGeo(-h / 2, h / 2, i * 17 + 5, 0.006, 0.025), core));
+    g.add(new THREE.Mesh(arcGeo(-h / 2, h / 2, i * 17 + 5, 0.018, 0.025), sheath));
+    scene.add(g);
+    return g;
   });
-  const tape = mesh(new THREE.CylinderGeometry(CUP_RIM + 0.006, CUP_RIM + 0.006, 0.07, 64).rotateZ(-Math.PI / 2), M.tape, false);
-  spin.add(tape);
-  const tG0 = at(c, 0, 0.35), tG1 = at(c, 0, 0.6), tD0 = at(c, 0, 0.65), tD1 = at(c, 0, 0.92);
-  const tGo = c.s(1) - 0.3, tEnd = c.e(1) + 0.6;
-  const keys = [
-    { t: c.s(0) - 0.4, p: [2.3, 1.8, 2.4], l: [0, 0.45, -1.3] },
-    { t: c.e(0), p: [2.4, 2.2, 1.9], l: [-0.1, 0.35, -0.8] },
-    { t: c.e(1) + 0.5, p: [2.4, 3.6, -1.4], l: [-0.9, 0.2, 1.0] },
-  ];
-  const look = new V3();
+  const hg = dots(scene, 26, M.hg, 0.01, 10), uv = dots(scene, 60, M.uv, 0.0075, 8), ray = dots(scene, 50, M.ray, 0.0085, 8);
+  hg.castShadow = uv.castShadow = ray.castShadow = false;
+  const keys = [{ t: c.s(0) - 0.4, p: [0.6, 0.62, 1.55], l: [0, 0.04, 0] }, { t: c.e(1) + 0.4, p: [0.38, 0.52, 1.4], l: [0, 0.03, 0] }];
+  const coatPt = new V3(Math.sin(Math.PI * 0.8) * (r - 0.01), 0.18, Math.cos(Math.PI * 0.8) * (r - 0.01));
   return {
     scene,
     update(t) {
-      const s = lerp(-1.3, 3.0, k(t, tGo, tEnd) * 0.25 + clamp01((t - tGo) / (tEnd - tGo)) * 0.75);
-      // The camera glides, and its aim follows the rolling cups (so they never leave the frame).
-      glide(keys, t, 40);
-      const Fc = path(s);
-      look.copy(Fc.p).add(new V3(0, 0.3, 0));
-      const dir = camera.getWorldDirection(new V3());
-      const base = camera.position.clone().addScaledVector(dir, camera.position.distanceTo(look));
-      camera.lookAt(base.lerp(look, 0.75));
-      camera.updateMatrixWorld(true);
-      const sh = C_SHIFT * clamp01(s / 0.5);
-      const F = path(s);
-      const rO = CUP_RIM - CUP_SL * (CG - sh), rI = CUP_RIM - CUP_SL * (CG + sh);
-      const drop = 1 - k(t, tD0, tD1);
-      root.position.copy(F.p).addScaledVector(F.o, sh).add(new V3(0, C_RT + (rO + rI) / 2 + drop * 0.6, 0));
-      orient(root, F);
-      tilt.rotation.z = Math.atan2(rO - rI, 2 * CG);
-      spin.rotation.x = (s + 1.3) / ((rO + rI) / 2);
-      const g = k(t, tG0, tG1);
-      halves.forEach((m, i) => (m.position.x = (i ? 1 : -1) * (CUP_H / 2 + (1 - g) * 0.45)));
-      tape.visible = g > 0.98;
-      ui.label("glue", "வாய் பக்கம் ஒட்டு", root.localToWorld(new V3(0, CUP_RIM + 0.02, 0)), win(t, tG1, c.e(0) + 0.2, 0.25, 0.2), "");
-      ui.label("self", "தானா திரும்புது!", root.localToWorld(new V3(0, CUP_RIM + 0.02, 0)), win(t, at(c, 1, 0.35), c.e(1) + 0.5, 0.25, 0.2), "good");
-      ui.draw.push((X) => tick(X, 540, 400, 130, win(t, at(c, 1, 0.4), c.e(1) + 0.5, 0.15, 0.2)));
+      glide(keys, t, 36);
+      const v = Math.floor(t * 23) % 3;
+      arcs.forEach((a, i) => (a.visible = i === v));
+      for (let i = 0; i < 26; i++) {
+        const ang = hash(i, 3) * 6.283 + t * 0.5 * (hash(i, 4) - 0.5);
+        const rr = 0.03 + 0.08 * hash(i, 5);
+        setDot(hg, i, Math.cos(ang) * rr, lerp(-0.45, 0.45, hash(i, 6)) + 0.02 * Math.sin(t * 1.3 + i), Math.sin(ang) * rr, 1);
+      }
+      hg.instanceMatrix.needsUpdate = true;
+      // Line 16: UV flies out from the arc to the coating.
+      const ua = k(t, c.s(0) + 0.3, c.s(0) + 1.0);
+      for (let i = 0; i < 60; i++) {
+        if (ua < 0.02 || hash(i, 9) > ua) {
+          HIDE(uv, i);
+          continue;
+        }
+        const th = Math.PI / 2 + 0.25 + hash(i, 10) * (Math.PI - 0.5);
+        const u = fract(t * 0.8 + hash(i, 11));
+        const rr = lerp(0.015, r - 0.016, u);
+        setDot(uv, i, Math.sin(th) * rr, lerp(-0.42, 0.42, hash(i, 12)), Math.cos(th) * rr, 1);
+      }
+      uv.instanceMatrix.needsUpdate = true;
+      // Line 17: the coating lights up and sends visible light out.
+      const glow = k(t, at(c, 1, 0.1), at(c, 1, 0.55));
+      coatM.emissiveIntensity = 1.1 * glow;
+      for (let i = 0; i < 50; i++) {
+        if (glow < 0.05 || hash(i, 13) > glow) {
+          HIDE(ray, i);
+          continue;
+        }
+        const th = Math.PI / 2 + 0.2 + hash(i, 14) * (Math.PI - 0.4);
+        const y = lerp(-0.42, 0.42, hash(i, 15));
+        const u = fract(t * 0.6 + hash(i, 16));
+        const rr = r - 0.02 - u * 0.05;
+        setDot(ray, i, Math.sin(th) * rr * (1 - u * 0.3), y, Math.cos(th) * rr + u * 0.42, 1);
+      }
+      ray.instanceMatrix.needsUpdate = true;
+      ui.label("hg", "பாதரச ஆவி", new V3(-0.04, 0.22, 0.03), win(t, c.s(0) + 0.1, at(c, 0, 0.45), 0.25, 0.15), "");
+      ui.label("uv", "UV: கண்ணுக்கு தெரியாது", new V3(0.06, 0.1, -0.06), win(t, at(c, 0, 0.5), c.e(0) + 0.3, 0.25, 0.2), "cool");
+      ui.label("coat", "வெள்ளை பவுடர்", coatPt, win(t, c.s(1) + 0.1, at(c, 1, 0.62), 0.25, 0.15), "");
+      ui.label("light", "வெளிச்சம்!", coatPt, win(t, at(c, 1, 0.64), c.e(1) + 0.4, 0.2, 0.2), "good");
+      ui.draw.push((X) => tick(X, 540, 380, 120, win(t, at(c, 1, 0.7), c.e(1) + 0.4, 0.15, 0.2)));
     },
   };
 }
 
-// ───────────── 18. backup: the flange is only a guard; the cone shape does the steering ─────────────
-function backup(c) {
-  const M = mats();
+// ───────────── 18. Once lit, the choke keeps the current in check ─────────────
+function limitScene(c) {
   const scene = new THREE.Scene();
-  const path = makePath(6, true);
-  outdoor(scene, [0.4, 0.4, 0], 2.5);
-  trackSet(scene, path, -12, 14);
-  trees(scene, path, [[-6, 3, 1.2], [-3, -3.2, 1], [-9, -3, 1.3], [-12, 3.5, 1.2], [3, 3.4, 1], [6, -3.4, 1.2]]);
-  const mTread = M.tread.clone(), mFlange = M.flange.clone();
-  const ws = wheelset(scene, { taper: TAPER, flange: 1, mTread, mFlange });
-  const cSteel = new THREE.Color(0xaeb8c2), cGreen = new THREE.Color(0x22b04b), cTread = new THREE.Color(0xd3dae1), cGold = new THREE.Color(0xffc21a);
-  const tA = at(c, 0, 0.05), tB = at(c, 0, 0.5);
-  const keys = [{ t: c.s(0) - 0.4, p: [2.4, 1.2, 2.5], l: [0.3, 0.5, 0] }, { t: c.e(0) + 0.4, p: [2.1, 1.05, 2.15], l: [0.36, 0.48, 0] }];
+  lab(scene);
+  const R = rig(scene, { coat: true });
+  R.bridge(false);
+  R.switchOn(1);
+  R.canOpacity(0.3);
+  const tG = at(c, 0, 0.55);
+  const keys = [{ t: c.s(0) - 0.4, p: [0.75, 1.5, 5.25], l: [0.08, 1.05, 0] }, { t: c.e(0) + 0.5, p: [0.5, 1.45, 5.0], l: [0.06, 1.05, 0] }];
   return {
     scene,
     update(t) {
-      glide(keys, t, 40);
-      ws.place(path, (t - c.s(0)) * 0.12, 0);
-      const fA = k(t, tA, tA + 0.5) * (1 - k(t, tB, tB + 0.4) * 0.6);
-      mFlange.color.copy(cSteel).lerp(cGreen, fA);
-      mFlange.metalness = 0.6 * (1 - fA);
-      const fB = k(t, tB, tB + 0.5);
-      mTread.color.copy(cTread).lerp(cGold, fB);
-      mTread.metalness = 0.65 * (1 - fB);
-      ui.label("bk", "விளிம்பு = பேக்கப்", ws.pt(GA - TW / 2 - FW / 2, RF), win(t, tA + 0.1, tB + 0.2, 0.25, 0.2), "good");
-      ui.label("st", "Shape = Steering", ws.pt(GA + 0.05, R0), win(t, tB + 0.1, c.e(0) + 0.4, 0.25, 0.2), "");
-      ui.draw.push((X) => nameTag(X, "கூம்பு சக்கரம்", 540, 420, win(t, tB + 0.3, c.e(0) + 0.4, 0.2, 0.2)));
+      glide(keys, t, 36);
+      R.flow(t, "B", 1, 0.4);
+      R.heat(0.4);
+      R.light(t, 1, 0);
+      const ghost = k(t, tG, tG + 0.6);
+      R.casingM.opacity = lerp(0.3, 0.1, ghost);
+      ui.label("lim", "கரண்ட் அளவா", new V3(CH[0], CH[1] + 0.22, TZ), win(t, at(c, 0, 0.12), tG, 0.25, 0.2), "good");
+      ui.label("bad", "டியூப் கெட்டுரும்", new V3(0, 1.0, TZ), win(t, tG + 0.4, c.e(0) + 0.4, 0.25, 0.2), "hot");
+      const cp = screen(new V3(CH[0], CH[1], TZ));
+      ui.draw.push((X, tt) => {
+        gauge(X, 540, 255, 110, 0.3 + 0.02 * Math.sin(tt * 3), win(t, c.s(0) - 0.2, c.e(0) + 0.4, 0.25, 0.2), ghost > 0.01 ? lerp(0.3, 0.96, ghost) : -1);
+        cross(X, cp.x, cp.y, 120, win(t, tG, c.e(0) + 0.4, 0.15, 0.2));
+      });
     },
   };
 }
 
-/** Thumbnail frame (last 0.1 s; a thumbnail.png in the video folder replaces the 3D). */
+// ───────────── 19. Choke, starter, the spark again and again (leads into the hook) ─────────────
+function namesScene(c) {
+  const scene = new THREE.Scene();
+  lab(scene);
+  const R = rig(scene, { coat: true });
+  R.bridge(false);
+  R.switchOn(1);
+  R.canOpacity(0.3);
+  const f1 = at(c, 0, 0.5), f2 = at(c, 0, 0.66), on = at(c, 0, 0.82);
+  const keys = [{ t: c.s(0) - 0.4, p: [-0.35, 1.45, 4.7], l: [0.03, 0.99, 0] }, { t: c.e(0) + 0.5, p: [0.65, 1.38, 4.55], l: [0.03, 0.99, 0] }];
+  return {
+    scene,
+    update(t) {
+      glide(keys, t, 36);
+      const flash = (t >= f1 && t < f1 + 0.14) || (t >= f2 && t < f2 + 0.14);
+      const lit = t >= on ? 1 : flash ? 0.85 : 0;
+      const shut = t < f1 || (t >= f1 + 0.2 && t < f2) || (t >= f2 + 0.2 && t < on);
+      R.bend(shut ? 1 : 0);
+      R.heat(shut ? 1 : 0.3);
+      R.flow(t, lit ? "B" : "A", shut || lit ? 1 : 0);
+      R.light(t, lit, 0);
+      const sTop = R.starter.getWorldPosition(new V3()).add(new V3(0, 0.1, 0));
+      ui.label("ch", "சோக்", new V3(CH[0], CH[1] + 0.22, TZ), win(t, at(c, 0, 0.05), c.e(0) + 0.4, 0.25, 0.2), "");
+      ui.label("st", "ஸ்டார்ட்டர்", sTop, win(t, at(c, 0, 0.25), c.e(0) + 0.4, 0.25, 0.2), "cool");
+      ui.label("sp", "பொறி", new V3(0, 1.0, TZ), win(t, f1, c.e(0) + 0.4, 0.2, 0.2), "hot");
+      const cp = screen(new V3(CH[0], CH[1], TZ));
+      ui.draw.push((X) => {
+        for (const e of [f1, f2, on]) bolt(X, cp.x - 10, cp.y, 65, win(t, e - 0.05, e + 0.4, 0.05, 0.2));
+      });
+    },
+  };
+}
+
+/** Thumbnail frame (last 0.1 s; a thumbnail.png in the video folder replaces the 3D): the arc in the tube. */
 export const THUMB = {
-  at: 51.2,
+  at: 34.0,
   y: 130,
   lines: [
-    { text: "Train-க்கு Steering இல்ல!", kind: "ink", size: 90 },
-    { text: "அப்புறம் எப்படி <em>திரும்புது?</em>", kind: "banner", size: 84 },
+    { text: "Tube light ஏன்", kind: "ink", size: 92 },
+    { text: "உடனே <em>எரியல?</em>", kind: "banner", size: 88 },
     { text: "வாங்க <em>தெரிஞ்சுக்கலாம்</em>", kind: "banner", size: 72, y: 1650, color: "#0b1d4a", stroke: "#030a1f", tilt: 0.025 },
   ],
 };
 
 export const SCENES = {
   hook: (c, tl) => hero(c, tl, "start"),
-  ask,
-  build,
-  curve,
-  skid,
-  flange: flangeScene,
-  cone: coneScene,
-  roll,
-  cups,
-  backup,
+  tube: tubeScene,
+  filament: filamentScene,
+  choke: chokeScene,
+  starter: starterScene,
+  miss: missScene,
+  uv: uvScene,
+  limit: limitScene,
+  names: namesScene,
   outro: (c, tl) => hero(c, tl, "end"),
 };
