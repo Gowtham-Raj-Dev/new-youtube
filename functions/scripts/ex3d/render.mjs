@@ -19,7 +19,7 @@ import http from "node:http";
 import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
-import { FFMPEG, FUNCTIONS, HERE, VIDEOS, arg, pickChannel, pickVideo, readJson } from "./channels.mjs";
+import { FFMPEG, FUNCTIONS, HERE, VIDEOS, arg, lookOf, pickChannel, pickVideo, readJson } from "./channels.mjs";
 
 const SITES = path.resolve(FUNCTIONS, "..", "..");
 const THREE_DIR = process.env.THREE_DIR ?? path.join(SITES, "three-d-models", "node_modules", "three");
@@ -123,7 +123,7 @@ const server = http.createServer((req, res) => {
     res.end(
       JSON.stringify({
         no: ctx.V.no,
-        tl: { ...ctx.tl, theme: CH.theme, host: !!HOST, thumbImage: !!ctx.thumb, watermark: CH.watermark ?? null, scenes: `/video.js${v}`, thumbUrl: `/thumbnail${v}` },
+        tl: { ...ctx.tl, theme: lookOf(CH, ctx.V.script).theme, thumb: ctx.V.script?.thumb ?? null, host: !!HOST, thumbImage: !!ctx.thumb, watermark: CH.watermark ?? null, scenes: `/video.js${v}`, thumbUrl: `/thumbnail${v}` },
         audio: { voice: `/voice.wav${v}`, music: `/music.wav${v}` },
         title: `${CH.name} · ${ctx.V.slug}`,
         script: ctx.V.script,
@@ -185,15 +185,17 @@ page.on("pageerror", (e) => console.error("page error:", String(e.message ?? e).
 page.on("console", (m) => {
   if (m.type() === "error" || m.type() === "warning" || m.type() === "warn") console.log(`page ${m.type()}:`, m.text().slice(0, 200));
 });
-await page.goto(`http://127.0.0.1:${PORT}/`);
+// 2K (1440×2560) by default: YouTube gives 2K uploads a sharper stream (the user, 2026-12-16). --1080 for Full HD.
+const SCALE = arg("1080") ? 1 : 1440 / 1080;
+await page.goto(`http://127.0.0.1:${PORT}/?scale=${SCALE}`);
 await page.waitForFunction("window.__ready === true", { timeout: 120_000 });
 const gpu = await page.evaluate(() => {
   const gl = document.createElement("canvas").getContext("webgl2");
   const ext = gl?.getExtension("WEBGL_debug_renderer_info");
   return ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : "?";
 });
-console.log(`${CH.name} · ${slug}: ${tl.duration} s · WebGL: ${gpu}`);
-const plan = await page.evaluate((t) => window.__setup(t), { ...tl, theme: CH.theme, host: !!HOST, thumbImage: !!THUMB_IMG, watermark: CH.watermark ?? null, scenes: "/video.js" });
+console.log(`${CH.name} · ${slug}: ${tl.duration} s · ${Math.round(1080 * SCALE)}×${Math.round(1920 * SCALE)} · WebGL: ${gpu}`);
+const plan = await page.evaluate((t) => window.__setup(t), { ...tl, theme: lookOf(CH, VID.script).theme, thumb: VID.script?.thumb ?? null, host: !!HOST, thumbImage: !!THUMB_IMG, watermark: CH.watermark ?? null, scenes: "/video.js" });
 console.log(plan.join("\n"));
 
 const timing = { draw: 0, shot: 0, n: 0 };
@@ -265,3 +267,7 @@ const r = spawnSync(FFMPEG, ["-y", "-hide_banner", "-loglevel", "error",
   "-map", "0:v", "-map", "[a]", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-movflags", "+faststart", "-t", String(tl.duration), final], { stdio: "inherit" });
 if (r.status !== 0) throw new Error("mix failed");
 console.log(`done: ${final}`);
+// The YouTube thumbnail: the video's own thumbnail frame (picture + title), as thumbnail-yt.jpg (not
+// thumbnail.jpg: that name is read back as a bare picture by the next render).
+spawnSync(FFMPEG, ["-y", "-hide_banner", "-loglevel", "error", "-sseof", "-0.05", "-i", final, "-frames:v", "1", "-q:v", "2", path.join(DIR, "thumbnail-yt.jpg")]);
+console.log(`thumbnail: ${path.join(DIR, "thumbnail-yt.jpg")}`);

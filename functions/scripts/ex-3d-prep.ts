@@ -216,7 +216,10 @@ function argOf(name: string) {
 function main() {
   // 3D Shorts are a Decrypted Things format now (user, 2026-12-16); Ulagam Ippo's old path stays for --c=ulagam-ippo.
   const c = (argOf("c") ?? "decrypted-things").toLowerCase();
-  if (c === "ulagam-ippo" || c === "ulagam ippo") {
+  const scriptNo = (argOf("v") ?? "").padStart(2, "0");
+  const ulagamScript = existsSync(join(SCRIPTS, "ulagam-ippo", `${scriptNo}.json`));
+  // Ulagam Ippo's script-based videos (mirrors of Decrypted Things Shorts in the boy's voice) take the script path below.
+  if ((c === "ulagam-ippo" || c === "ulagam ippo") && !ulagamScript) {
     // Ulagam Ippo: the locked Gemini kid voice, takes cut by ex-voice.
     const v = pickVideo();
     const voices = voicePieces(v);
@@ -232,12 +235,15 @@ function main() {
     .map((d) => join(CHANNELS, d))
     .find((d) => {
       const f = join(d, "channel.json");
-      return existsSync(f) && readJson(f).key === c;
+      return existsSync(f) && readJson(f).key === (c === "ulagam ippo" ? "ulagam-ippo" : c);
     });
   if (!chDir) throw new Error(`No channel with key "${c}"`);
-  const ch = readJson(join(chDir, "channel.json"));
+  const own = readJson(join(chDir, "channel.json"));
   const no = (argOf("v") ?? "").padStart(2, "0");
-  const script = readJson(join(SCRIPTS, ch.key, `${no}.json`)) as { title: string; folder?: string; flow?: boolean; lines: Array<{ n: number; scene: string; text: string; take?: string }> };
+  const script = readJson(join(SCRIPTS, own.key, `${no}.json`)) as { title: string; folder?: string; flow?: boolean; look?: string; lines: Array<{ n: number; scene: string; text: string; take?: string }> };
+  // A mirror's music, pace and loop come from the channel it copies ("look").
+  const lookDir = script.look && readdirSync(CHANNELS).map((d) => join(CHANNELS, d)).find((d) => existsSync(join(d, "channel.json")) && readJson(join(d, "channel.json")).key === script.look);
+  const ch = lookDir ? { ...readJson(join(lookDir, "channel.json")), key: own.key } : own;
   mkdirSync(join(chDir, "Videos"), { recursive: true });
   let slug = readdirSync(join(chDir, "Videos")).find((d) => d.startsWith(`${no} `));
   if (!slug && process.argv.includes("--draft")) {

@@ -231,6 +231,9 @@ async function main() {
   if (!go) return console.log("DRY RUN — add --go to upload");
 
   for (const [i, p] of parts.entries()) {
+    // --unschedule=<id>: once this part is up, that older upload of it (e.g. the 1080p one replaced by 2K)
+    // loses its publish time and stays Private (not deleted: the user can delete it in Studio).
+    const unschedule = args.find((a) => a.startsWith("--unschedule="))?.slice(13);
     console.log(`→ ${p.mp4} (public ${ist(slots[i])} IST)`);
     let videoId: string;
     try {
@@ -245,10 +248,22 @@ async function main() {
     done[p.mp4] = { videoId, url: `https://youtube.com/shorts/${videoId}`, title: p.title, publishAt: new Date(slots[i]).toISOString(), uploadedAt: new Date().toISOString() };
     writeFileSync(doneFile, JSON.stringify(done, null, 2));
     console.log(`  uploaded → https://youtube.com/shorts/${videoId} · scheduled Public ${ist(slots[i])} IST`);
+    if (unschedule) {
+      const res = await fetch("https://www.googleapis.com/youtube/v3/videos?part=status", {
+        method: "PUT",
+        headers: { Authorization: `Bearer ${yt}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ id: unschedule, status: { privacyStatus: "private", selfDeclaredMadeForKids: false, containsSyntheticMedia: false, embeddable: true } }),
+      });
+      console.log(res.ok ? `  old upload ${unschedule}: unscheduled, stays Private` : `  old upload ${unschedule} NOT unscheduled: ${res.status} ${(await res.text()).slice(0, 200)}`);
+    }
     // Its own thumbnail, when the folder has one (YouTube allows it only on phone-verified channels).
-    if (existsSync(join(dir, "thumbnail.png"))) {
-      const jpg = join(mkdtempSync(join(tmpdir(), "yt-thumb-")), "thumbnail.jpg");
-      spawnSync(ffmpegPath as unknown as string, ["-hide_banner", "-loglevel", "error", "-y", "-i", join(dir, "thumbnail.png"), "-q:v", "3", jpg]);
+    // thumbnail-yt.jpg (the rendered thumbnail frame, title on it) first, else the bare picture.
+    if (existsSync(join(dir, "thumbnail-yt.jpg")) || existsSync(join(dir, "thumbnail.png"))) {
+      let jpg = join(dir, "thumbnail-yt.jpg");
+      if (!existsSync(jpg)) {
+        jpg = join(mkdtempSync(join(tmpdir(), "yt-thumb-")), "thumbnail.jpg");
+        spawnSync(ffmpegPath as unknown as string, ["-hide_banner", "-loglevel", "error", "-y", "-i", join(dir, "thumbnail.png"), "-q:v", "3", jpg]);
+      }
       const res = await fetch(`https://www.googleapis.com/upload/youtube/v3/thumbnails/set?videoId=${videoId}&uploadType=media`, {
         method: "POST",
         headers: { Authorization: `Bearer ${yt}`, "Content-Type": "image/jpeg" },

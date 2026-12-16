@@ -54,7 +54,21 @@ export function pickVideo(ch, argv = process.argv) {
     fs.mkdirSync(path.join(vids, slug), { recursive: true });
   }
   if (!slug) throw new Error(`No video ${no} in ${ch.name} (and no script ${scriptFile})`);
-  return { no, slug, dir: path.join(vids, slug), out: path.join(vids, slug, "3d"), script, scriptFile, scenesFile: path.join(VIDEOS, ch.key, `${no}.js`) };
+  // A mirror (another channel's video in this channel's voice): its script says "scenes": "<key>/<NN>".
+  const scenesFile = script?.scenes ? path.join(VIDEOS, `${script.scenes}.js`) : path.join(VIDEOS, ch.key, `${no}.js`);
+  return { no, slug, dir: path.join(vids, slug), out: path.join(vids, slug, "3d"), script, scriptFile, scenesFile };
+}
+
+/**
+ * The look (theme, music, pace, loop) a video is made with: its own channel's, or for a mirror with
+ * "look": "<key>" (e.g. Ulagam Ippo's copy of a Decrypted Things Short) that channel's. Voice, host and
+ * watermark always stay the video's own channel's.
+ */
+export function lookOf(ch, script) {
+  if (!script?.look) return ch;
+  const other = channels().find((c) => c.key === script.look);
+  if (!other) throw new Error(`No channel "${script.look}" for the look`);
+  return other;
 }
 
 export function secret(name) {

@@ -1,10 +1,14 @@
 {
  "key": "ulagam-ippo",
  "name": "Ulagam Ippo",
+ "watermark": "@UlagamIppo",
  "language": "ta",
  "voice": {
   "provider": "gemini",
-  "note": "LOCKED: HOST_VOICE in functions/src/explainer/explainer.ts (Gemini Leda, 8-year-old Tamil boy style, 1.12x). Recorded with npm run ex-voice; the script lives in src/explainer/<slug>.ts."
+  "note": "LOCKED: HOST_VOICE in functions/src/explainer/explainer.ts (Gemini Leda, 8-year-old Tamil boy style, 1.12x). Long videos: npm run ex-voice (script in src/explainer/<slug>.ts). 3D Shorts mirrored from Decrypted Things: npm run ex-3d-voice -- --c=ulagam-ippo (narrator/style/rate below = HOST_VOICE).",
+  "narrator": "Leda",
+  "style": "Speak as a cheerful, cute 8-year-old Tamil boy telling a story to his friends: small, light, bright child's voice, innocent and excited, natural and warm, clear Tamil pronunciation, a short pause after every sentence. Read only the Tamil lines below, nothing else.",
+  "rate": 1.12
  },
  "host": "host/host.png",
  "theme": "warm",

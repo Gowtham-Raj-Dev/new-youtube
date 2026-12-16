@@ -15,6 +15,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { geminiSpeech, splitAtLongestPauses, splitAtPauses } from "../src/auto/voice";
+import { speedUp } from "../src/explainer/explainer";
 
 const RATE = 24_000;
 const BPS = RATE * 2;
@@ -119,11 +120,13 @@ async function main() {
         ? " Read all the lines as ONE continuous, flowing story: each sentence leads naturally into the next, relaxed pace, finish every word fully, never rushed, a natural breath between sentences."
         : "";
       // Gemini sometimes cuts the very end of a take: flow takes get a throwaway closing word, dropped later.
-      const pcm = await record(keys, `${ch.voice.style}${flowNote}\n\n${[...lines.map(say), ...(script.flow ? [TAIL] : [])].join("\n")}`, ch.voice.narrator);
-      if (!pcm) {
+      const raw = await record(keys, `${ch.voice.style}${flowNote}\n\n${[...lines.map(say), ...(script.flow ? [TAIL] : [])].join("\n")}`, ch.voice.narrator);
+      if (!raw) {
         console.error(`${take}: recording FAILED`);
         continue;
       }
+      // voice.rate (Ulagam Ippo's boy: Leda played 1.12×), applied once here so the cuts and times match.
+      const pcm = ch.voice.rate ? speedUp(raw, ch.voice.rate) : raw;
       writeFileSync(file, pcm);
       console.log(`${take}: ${(pcm.length / BPS).toFixed(1)} s`);
     }

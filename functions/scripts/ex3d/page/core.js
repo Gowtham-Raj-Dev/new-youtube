@@ -17,6 +17,8 @@ import { T, M, buildMaterials } from "./materials.js";
 
 const W = 1080;
 const H = 1920;
+/** Output scale: everything is laid out in 1080×1920 units; "?scale=1.3333" renders it at 1440×2560 (2K). */
+const S = Number(new URLSearchParams(location.search).get("scale") ?? 1) || 1;
 const V2 = THREE.Vector2;
 const V3 = THREE.Vector3;
 
@@ -24,7 +26,7 @@ const canvas = document.getElementById("c");
 // Alpha, so a scene without a background lets a 2D backdrop (ui.backdrop) show through.
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: true, powerPreference: "high-performance" });
 renderer.setClearColor(0x000000, 0);
-renderer.setPixelRatio(1);
+renderer.setPixelRatio(S);
 renderer.setSize(W, H, false);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -292,8 +294,8 @@ function glide(keys, t, fov = null, zoom = 1) {
 // Composing the picture here (3D frame + a 2D layer) and handing back one JPEG is far faster than
 // a page screenshot (1.2 s a frame on this PC).
 const OUT = document.createElement("canvas");
-OUT.width = W;
-OUT.height = H;
+OUT.width = Math.round(W * S);
+OUT.height = Math.round(H * S);
 const X = OUT.getContext("2d");
 
 /**
@@ -528,13 +530,22 @@ function chunks(line) {
 let PLAN = null;
 let MOD = null;
 let THUMB_IMG = null;
-/** A ready-made thumbnail picture, scaled to cover the 1080×1920 frame (centre crop). */
-function drawCover(img) {
-  const s = Math.max(W / img.naturalWidth, H / img.naturalHeight);
+/**
+ * A ready-made thumbnail picture, scaled to cover the 1080×1920 frame (centre crop). THUMB.zoom (> 1)
+ * crops in: the picture's point (fx, fy) (0–1 of its size) lands at frame point (tx, ty), kept inside.
+ */
+function drawCover(img, TH = {}) {
+  const z = TH.zoom ?? 1;
+  const s = Math.max(W / img.naturalWidth, H / img.naturalHeight) * z;
   const w = img.naturalWidth * s, h = img.naturalHeight * s;
+  let x = (W - w) / 2, y = (H - h) / 2;
+  if (z !== 1) {
+    x = Math.min(0, Math.max(W - w, (TH.tx ?? W / 2) - (TH.fx ?? 0.5) * w));
+    y = Math.min(0, Math.max(H - h, (TH.ty ?? H / 2) - (TH.fy ?? 0.5) * h));
+  }
   X.fillStyle = "#000";
   X.fillRect(0, 0, W, H);
-  X.drawImage(img, (W - w) / 2, (H - h) / 2, w, h);
+  X.drawImage(img, x, y, w, h);
 }
 
 /**
@@ -687,12 +698,13 @@ function wrapWords(words, font, max) {
 function compose(t) {
   const { groups, caps } = PLAN;
   // The thumbnail frame (last 0.1 s): a ready picture if the video folder has one, else THUMB's 3D + title.
-  const TH = MOD?.THUMB;
+  // A mirror video's script can give its own thumbnail title/crop ("thumb"), over the scene file's THUMB.
+  const TH = PLAN.tl.thumb ? { ...MOD?.THUMB, ...PLAN.tl.thumb } : MOD?.THUMB;
   const inThumb = t >= PLAN.tl.duration - (TH?.dur ?? 0.1);
   if (inThumb && THUMB_IMG) {
-    X.setTransform(1, 0, 0, 1, 0, 0);
+    X.setTransform(S, 0, 0, S, 0, 0);
     X.globalAlpha = 1;
-    drawCover(THUMB_IMG);
+    drawCover(THUMB_IMG, TH);
     // AI pictures spell Tamil badly: the picture comes without text and the title is written on it here.
     if ((TH?.title || TH?.lines) && !TH.imageHasText) drawThumb({ ...TH, draw: null }, t);
     return;
@@ -708,7 +720,7 @@ function compose(t) {
   ui.backdrop = null;
   g.scene.update(t);
   renderer.render(g.scene.scene, camera);
-  X.setTransform(1, 0, 0, 1, 0, 0);
+  X.setTransform(S, 0, 0, S, 0, 0);
   X.globalAlpha = 1;
   // A 2D backdrop behind the 3D (scenes with no background), else black under it.
   X.fillStyle = "#000";
@@ -718,8 +730,8 @@ function compose(t) {
     ui.backdrop(X, t);
     X.restore();
   }
-  X.drawImage(canvas, 0, 0);
-  X.drawImage(VIGNETTE, 0, 0);
+  X.drawImage(canvas, 0, 0, W, H);
+  X.drawImage(VIGNETTE, 0, 0, W, H);
   if (thumb) {
     drawThumb(TH, t);
     return;

@@ -325,7 +325,7 @@ const CHAPTER_GAP_DEFAULT = CHAPTER_GAP;
 const TAIL = 2.0;
 
 /** `pcm` played `rate` times faster: higher and quicker, with no stretching (so no echo or stutter). */
-function speedUp(pcm: Buffer, rate: number): Buffer {
+export function speedUp(pcm: Buffer, rate: number): Buffer {
   const n = pcm.length / 2;
   const m = Math.floor(n / rate);
   const out = Buffer.alloc(m * 2);
