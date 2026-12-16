@@ -61,13 +61,14 @@ function videoList() {
     .map((f) => {
       const no = f.replace(".json", "");
       const s = readJson(path.join(dir, f));
-      let state = "script";
+      let state = "script", duration = null;
       try {
         const c = videoCtx(no);
         state = !c.tl ? "script" : c.tl.draft ? "draft" : "voice";
+        duration = c.tl?.duration ?? null;
         if (fs.existsSync(path.join(c.V.dir, `${c.V.slug}.mp4`))) state = "rendered";
       } catch {}
-      return { no, title: s.title, scene: fs.existsSync(path.join(dir, `${no}.js`)), state };
+      return { no, title: s.title, scene: fs.existsSync(path.join(dir, `${no}.js`)), state, duration };
     });
 }
 
@@ -96,6 +97,13 @@ const server = http.createServer((req, res) => {
   else if (url.startsWith("/assets/") && !url.includes("..")) file = path.join(HERE, "assets", url.slice(8));
   else if (url === "/host.png" && HOST) file = HOST;
   else if (url === "/thumbnail" && ctx.thumb) file = ctx.thumb;
+  // A poster for the preview's video list: the thumbnail picture, else the last checked still (the
+  // thumbnail frame), else the contact sheet.
+  else if (url === "/poster") {
+    const stills = path.join(ctx.V.out, "stills");
+    const last = fs.existsSync(stills) ? fs.readdirSync(stills).filter((f) => /^t[\d.]+\.jpg$/.test(f)).sort().at(-1) : null;
+    file = ctx.thumb ?? (last ? path.join(stills, last) : path.join(ctx.V.out, "sheet.jpg"));
+  }
   // Preview mode: the player page, its settings, the audio and the video list.
   else if (url === "/preview") file = path.join(HERE, "page", "preview.html");
   else if (url === "/voice.wav" || url === "/music.wav") file = path.join(ctx.V.out, url.slice(1));
