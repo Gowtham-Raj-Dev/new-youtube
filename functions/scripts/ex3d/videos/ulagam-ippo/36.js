@@ -840,7 +840,7 @@ function nameScene(c) {
 
 /** Thumbnail: the hook's street edge with water under the covers. */
 export const THUMB = {
-  at: 3.0,
+  at: 3.17,
   y: 130,
   centerY: 520,
   lines: [

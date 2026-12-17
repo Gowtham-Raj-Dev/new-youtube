@@ -887,7 +887,7 @@ function fence(c) {
 
 /** Thumbnail: the whole pillar in the courtyard (the hook's end pose), no labels. */
 export const THUMB = {
-  at: 2.6,
+  at: 2.40,
   y: 130,
   lines: [
     { text: "1,600 வருஷமா", kind: "ink", size: 104 },

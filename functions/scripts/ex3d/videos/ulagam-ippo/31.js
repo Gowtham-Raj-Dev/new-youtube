@@ -1085,7 +1085,7 @@ function painting(c) {
 
 /** Thumbnail frame: the hook shot, the pourer and the sled close (the text block is centred on top). */
 export const THUMB = {
-  at: 3.2,
+  at: 3.13,
   y: 130,
   lines: [
     { text: "பிரமிடு <em>ரகசியம்</em>", kind: "ink", size: 104 },

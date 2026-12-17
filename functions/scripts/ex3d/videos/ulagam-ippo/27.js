@@ -1037,7 +1037,7 @@ function name(c) {
 
 /** Thumbnail: the finished dam with the green delta (from the name shot, no labels). */
 export const THUMB = {
-  at: 68.9,
+  at: 60.78,
   y: 130,
   lines: [
     { text: "2,000 வருஷமா", kind: "ink", size: 104 },

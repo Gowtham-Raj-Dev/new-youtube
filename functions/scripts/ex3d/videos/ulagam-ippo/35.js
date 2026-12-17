@@ -1245,7 +1245,7 @@ function nameScene(c) {
 
 /** Thumbnail: the display (sword upright + cake) from the hook's wide pose. */
 export const THUMB = {
-  at: 1.1,
+  at: 1.00,
   y: 130,
   centerY: 1210,
   lines: [

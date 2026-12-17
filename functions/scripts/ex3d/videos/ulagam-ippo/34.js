@@ -844,7 +844,7 @@ function nameScene(c) {
 
 /** Thumbnail: the whole stepwell from above (name shot, no labels), title centred. */
 export const THUMB = {
-  at: 63.4,
+  at: 57.96,
   y: 130,
   lines: [
     { text: "3,500 <em>படிக்கட்டு</em>", kind: "ink", size: 120 },

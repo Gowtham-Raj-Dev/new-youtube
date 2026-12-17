@@ -724,7 +724,7 @@ function nameScene(c) {
 
 /** Thumbnail frame: the hook's wheel, face-on, the pin's shadow on the spokes; the text block centred on top. */
 export const THUMB = {
-  at: 0.3,
+  at: 0.34,
   y: 130,
   lines: [
     { text: "இந்த <em>சக்கரம்</em>", kind: "ink", size: 108 },

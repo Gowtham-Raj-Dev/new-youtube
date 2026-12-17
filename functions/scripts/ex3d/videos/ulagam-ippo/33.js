@@ -1007,7 +1007,7 @@ function nameScene(c) {
 
 /** Thumbnail: the pillar in the name shot (no labels), with the title centred on it. */
 export const THUMB = {
-  at: 67.6,
+  at: 69.55,
   y: 130,
   lines: [
     { text: "கல் தூண் <em>பாடுமா?</em>", kind: "ink", size: 124 },

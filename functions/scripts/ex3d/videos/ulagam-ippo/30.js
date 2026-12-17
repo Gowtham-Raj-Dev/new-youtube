@@ -748,7 +748,7 @@ function nameScene(c) {
 
 /** Thumbnail frame: the whole instrument from above-front (end of the name line). */
 export const THUMB = {
-  at: 59.6,
+  at: 60.42,
   lines: [
     { text: "1,900 வருஷம் முன்னாடியே", kind: "ink", size: 92 },
     { text: "நிலநடுக்க <em>Alarm!</em>", kind: "banner", size: 96 },

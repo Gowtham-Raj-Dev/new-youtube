@@ -924,7 +924,7 @@ function nameScene(c) {
 
 /** Thumbnail frame: the whole yakhchal site, wide (end of the name line). */
 export const THUMB = {
-  at: 60.2,
+  at: 66.40,
   lines: [
     { text: "Fridge இல்லாம", kind: "ink", size: 104 },
     { text: "பாலைவனத்துல <em>ஐஸ்!</em>", kind: "banner", size: 92 },
