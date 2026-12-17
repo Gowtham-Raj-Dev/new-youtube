@@ -6,7 +6,8 @@
  *   npm run ex-shorts-to-youtube -- <folder no.> <first day YYYY-MM-DD> <HH:mm[,HH:mm…]>          dry run (shows the plan)
  *   npm run ex-shorts-to-youtube -- <folder no.> <first day YYYY-MM-DD> <HH:mm[,HH:mm…]> --go     uploads
  *
- * Options: --only=1,3 (just those parts), --full=<videoId> (adds the full video's link to each description).
+ * Options: --only=1,3 (just those parts), --full=<videoId> (adds the full video's link to each description),
+ * --thumbs (nothing is uploaded: (re)sets the thumbnail of every video in youtube.json; day/time are ignored).
  * Slots go one per time per day, in part order. Writes Shorts/youtube.json; parts already in it are skipped,
  * so after a quota stop just run it again (next day) — remaining parts get the next free slots you give.
  */
@@ -160,7 +161,9 @@ async function main() {
     .map((f) => readPart(dir, f, fullId))
     .filter((p) => !done[p.mp4] && (!only || only.includes(p.no)));
   for (const f of Object.keys(done)) console.log(`already up: ${f} → ${done[f].url} (public ${ist(Date.parse(done[f].publishAt))} IST)`);
-  if (!parts.length) return console.log("Nothing left to upload.");
+  // --thumbs: the videos are up; only (re)set their thumbnails (e.g. after the channel got phone-verified).
+  const thumbsOnly = args.includes("--thumbs");
+  if (!parts.length && !thumbsOnly) return console.log("Nothing left to upload.");
 
   // One slot per given time per day, from the first day, skipping ones too close to now.
   const [y, m, d] = firstDay.split("-").map(Number);
@@ -228,6 +231,10 @@ async function main() {
     console.log("recent uploads on the channel:");
     for (const it of recent.items ?? []) console.log(`  ${it.snippet.resourceId.videoId} · ${it.status?.privacyStatus} · ${it.snippet.title}`);
   }
+  if (thumbsOnly) {
+    for (const [mp4, up] of Object.entries(done)) console.log(`${mp4} → ${up.videoId}: ${await setThumb(yt, dir, up.videoId)}`);
+    return;
+  }
   if (!go) return console.log("DRY RUN — add --go to upload");
 
   for (const [i, p] of parts.entries()) {
@@ -256,22 +263,28 @@ async function main() {
       });
       console.log(res.ok ? `  old upload ${unschedule}: unscheduled, stays Private` : `  old upload ${unschedule} NOT unscheduled: ${res.status} ${(await res.text()).slice(0, 200)}`);
     }
-    // Its own thumbnail, when the folder has one (YouTube allows it only on phone-verified channels).
-    // thumbnail-yt.jpg (the rendered thumbnail frame, title on it) first, else the bare picture.
-    if (existsSync(join(dir, "thumbnail-yt.jpg")) || existsSync(join(dir, "thumbnail.png"))) {
-      let jpg = join(dir, "thumbnail-yt.jpg");
-      if (!existsSync(jpg)) {
-        jpg = join(mkdtempSync(join(tmpdir(), "yt-thumb-")), "thumbnail.jpg");
-        spawnSync(ffmpegPath as unknown as string, ["-hide_banner", "-loglevel", "error", "-y", "-i", join(dir, "thumbnail.png"), "-q:v", "3", jpg]);
-      }
-      const res = await fetch(`https://www.googleapis.com/upload/youtube/v3/thumbnails/set?videoId=${videoId}&uploadType=media`, {
-        method: "POST",
-        headers: { Authorization: `Bearer ${yt}`, "Content-Type": "image/jpeg" },
-        body: new Uint8Array(readFileSync(jpg)),
-      }).catch((e) => ({ ok: false, status: 0, text: async () => String(e) }) as const);
-      console.log(res.ok ? "  thumbnail set" : `  thumbnail not set (${res.status} ${(await res.text()).slice(0, 160)})`);
-    }
+    const thumb = await setThumb(yt, dir, videoId);
+    if (thumb) console.log(`  ${thumb}`);
   }
+}
+
+/**
+ * The video's own thumbnail, when the folder has one (YouTube allows it only on phone-verified channels).
+ * thumbnail-yt.jpg (the rendered thumbnail frame, title on it) first, else the bare picture.
+ */
+async function setThumb(yt: string, dir: string, videoId: string): Promise<string> {
+  if (!existsSync(join(dir, "thumbnail-yt.jpg")) && !existsSync(join(dir, "thumbnail.png"))) return "";
+  let jpg = join(dir, "thumbnail-yt.jpg");
+  if (!existsSync(jpg)) {
+    jpg = join(mkdtempSync(join(tmpdir(), "yt-thumb-")), "thumbnail.jpg");
+    spawnSync(ffmpegPath as unknown as string, ["-hide_banner", "-loglevel", "error", "-y", "-i", join(dir, "thumbnail.png"), "-q:v", "3", jpg]);
+  }
+  const res = await fetch(`https://www.googleapis.com/upload/youtube/v3/thumbnails/set?videoId=${videoId}&uploadType=media`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${yt}`, "Content-Type": "image/jpeg" },
+    body: new Uint8Array(readFileSync(jpg)),
+  }).catch((e) => ({ ok: false, status: 0, text: async () => String(e) }) as const);
+  return res.ok ? "thumbnail set" : `thumbnail not set (${res.status} ${(await res.text()).slice(0, 160)})`;
 }
 
 void main().catch((error) => {
