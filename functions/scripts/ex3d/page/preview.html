@@ -71,6 +71,7 @@
   <input id="seek" type="range" min="0" max="1" step="0.01" value="0" />
   <div class="row muted">
     <label><input id="music" type="checkbox" checked /> Music</label>
+    <label><input id="fx" type="checkbox" checked /> Sound FX</label>
     <span id="fps"></span>
   </div>
   <div id="line"></div>
@@ -221,6 +222,33 @@
   const playBtn = document.getElementById("play");
   const musicOn = document.getElementById("music");
 
+  // Sound effects (tl.sfx + sfx.wav): each cue is played by the picture's clock as t passes it, as a slice of
+  // sfx.wav from its time, so they stay on the picture even while a draft's browser voice holds the clock.
+  const fxOn = document.getElementById("fx");
+  const fxCues = (tl.sfx ?? []).filter((c, i, a) => i === 0 || c.at > a[i - 1].at + 1e-3);
+  let fxCtx = null, fxBuf = null, fxPrev = 0;
+  if (fxCues.length) {
+    fxCtx = new AudioContext();
+    fetch(cfg.audio?.sfx ?? "/sfx.wav")
+      .then((r) => (r.ok ? r.arrayBuffer() : null))
+      .then((b) => b && fxCtx.decodeAudioData(b))
+      .then((buf) => (fxBuf = buf ?? null))
+      .catch(() => {});
+  } else fxOn.parentElement.hidden = true;
+  function fxPlay(from, to) {
+    if (!fxBuf || !fxOn.checked || to <= from || to - from > 0.5) return;
+    fxCues.forEach((c, i) => {
+      if (c.at < from || c.at >= to) return;
+      const len = Math.min(2.6, (fxCues[i + 1]?.at ?? c.at + 2.6) - c.at);
+      const s = fxCtx.createBufferSource();
+      s.buffer = fxBuf;
+      const g = fxCtx.createGain();
+      g.gain.value = 0.8;
+      s.connect(g).connect(fxCtx.destination);
+      s.start(0, c.at, Math.max(0.05, len));
+    });
+  }
+
   // Scene list from the plan ("key from–to").
   const scenesEl = document.getElementById("scenes");
   const scenes = plan.map((s) => {
@@ -244,6 +272,8 @@
     clock0 = performance.now();
     t0 = t;
     syncAudio();
+    fxCtx?.resume();
+    fxPrev = t;
     if (DRAFT) nextLine = lineAt(t);
     else voice.play();
     if (musicOn.checked) music.play();
@@ -262,6 +292,7 @@
     t = Math.max(0, Math.min(D - 0.001, x));
     clock0 = performance.now();
     t0 = t;
+    fxPrev = t;
     syncAudio();
     if (DRAFT) {
       stopSpeech();
@@ -330,6 +361,8 @@
         if (DRAFT && speaking) { clock0 = performance.now(); t0 = t; } // let the last line finish
         else pause();
       }
+      fxPlay(fxPrev, t);
+      fxPrev = t;
       draw();
       frames++;
       const now = performance.now();

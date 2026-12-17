@@ -108,7 +108,7 @@ const server = http.createServer((req, res) => {
   else if (url === "/meta") file = path.join(ctx.V.dir, `${ctx.V.slug}.txt`);
   // Preview mode: the player page, its settings, the audio and the video list.
   else if (url === "/preview") file = path.join(HERE, "page", "preview.html");
-  else if (url === "/voice.wav" || url === "/music.wav") file = path.join(ctx.V.out, url.slice(1));
+  else if (url === "/voice.wav" || url === "/music.wav" || url === "/sfx.wav") file = path.join(ctx.V.out, url.slice(1));
   else if (url === "/videos.json") {
     res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" });
     res.end(JSON.stringify({ channel: CH.name, current: ctx.V.no, videos: videoList() }));
@@ -124,7 +124,7 @@ const server = http.createServer((req, res) => {
       JSON.stringify({
         no: ctx.V.no,
         tl: { ...ctx.tl, theme: lookOf(CH, ctx.V.script).theme, thumb: ctx.V.script?.thumb ?? null, host: !!HOST, thumbImage: !!ctx.thumb, watermark: CH.watermark ?? null, scenes: `/video.js${v}`, thumbUrl: `/thumbnail${v}` },
-        audio: { voice: `/voice.wav${v}`, music: `/music.wav${v}` },
+        audio: { voice: `/voice.wav${v}`, music: `/music.wav${v}`, sfx: `/sfx.wav${v}` },
         title: `${CH.name} · ${ctx.V.slug}`,
         script: ctx.V.script,
       }),
@@ -258,12 +258,17 @@ if (part) process.exit(0);
 
 // ── Mix: voice (lifted, compressed), music under it (ducked by the voice).
 const final = path.join(DIR, `${slug}.mp4`);
+// Sound effects (3d/sfx.wav from ex-3d-prep, when the script has any): their own track, not ducked.
+const SFX = path.join(OUT, "sfx.wav");
+const hasSfx = Array.isArray(tl.sfx) && tl.sfx.length > 0 && fs.existsSync(SFX);
 const r = spawnSync(FFMPEG, ["-y", "-hide_banner", "-loglevel", "error",
-  "-i", silent, "-i", path.join(OUT, "voice.wav"), "-i", path.join(OUT, "music.wav"),
+  "-i", silent, "-i", path.join(OUT, "voice.wav"), "-i", path.join(OUT, "music.wav"), ...(hasSfx ? ["-i", SFX] : []),
   "-filter_complex",
   "[1:a]aresample=48000,highpass=f=70,acompressor=threshold=-18dB:ratio=3,volume=1.6,aformat=channel_layouts=stereo,asplit[voice][key];" +
     "[2:a]volume=0.32[music];[music][key]sidechaincompress=threshold=0.04:ratio=3:attack=30:release=600[bed];" +
-    "[voice][bed]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.95[a]",
+    (hasSfx
+      ? "[3:a]aresample=48000,volume=0.55,aformat=channel_layouts=stereo[fx];[voice][bed][fx]amix=inputs=3:duration=first:normalize=0,alimiter=limit=0.95[a]"
+      : "[voice][bed]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.95[a]"),
   "-map", "0:v", "-map", "[a]", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-movflags", "+faststart", "-t", String(tl.duration), final], { stdio: "inherit" });
 if (r.status !== 0) throw new Error("mix failed");
 console.log(`done: ${final}`);

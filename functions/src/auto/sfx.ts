@@ -8,7 +8,16 @@ const SR = 48_000;
 export type SfxKind =
   | "rimshot" | "whistle" | "doorbell" | "ring" | "ding" | "thud" | "whoosh" | "tick" | "pop"
   // The horror set (Ulagam Ippo 12 on): a door creak, a heartbeat, a scare sting, a jackal's howl, an owl, wind, a deep boom.
-  | "creak" | "heartbeat" | "sting" | "howl" | "owl" | "wind" | "boom";
+  | "creak" | "heartbeat" | "sting" | "howl" | "owl" | "wind" | "boom"
+  // The 3D Shorts set (ex3d, Ulagam Ippo 27 on): water, metal, stone, an earthquake, a reveal chime, a build-up.
+  | "splash" | "clang" | "grind" | "rumble" | "chime" | "rise";
+
+/** Every kind sfxTrack knows (anything else would fall through to the rimshot). */
+export const SFX_KINDS: readonly SfxKind[] = [
+  "rimshot", "whistle", "doorbell", "ring", "ding", "thud", "whoosh", "tick", "pop",
+  "creak", "heartbeat", "sting", "howl", "owl", "wind", "boom",
+  "splash", "clang", "grind", "rumble", "chime", "rise",
+];
 
 export interface SfxEvent {
   /** Seconds from the start of the Short. */
@@ -183,6 +192,75 @@ export function sfxTrack(seconds: number, events: SfxEvent[]): Buffer {
         }
         break;
       }
+      case "splash": {
+        // Water: a low plop, then a spray of bright noise falling away, then a few droplets.
+        tom(out, at, 220, 90, 0.35, rnd);
+        const i0 = Math.round(at * SR);
+        let last = 0, low = 0;
+        for (let i = 0; i < 0.9 * SR && i0 + i < n; i++) {
+          const t = i / SR;
+          const x = rnd() * 2 - 1;
+          low += (x - low) * 0.35;
+          const hiss = low - last;
+          last = low;
+          out[i0 + i] += hiss * Math.min(1, t * 60) * Math.exp(-t * 5) * 0.9;
+        }
+        for (let d = 0; d < 4; d++) {
+          const s = at + 0.25 + d * 0.13 + rnd() * 0.06;
+          tone(out, s, 0.07, (t) => 900 + 1400 * (t / 0.07) + d * 120, (t) => Math.exp(-t * 60), 0.1);
+        }
+        break;
+      }
+      case "clang":
+        // Metal struck: inharmonic partials that ring, a bright click at the front.
+        for (const [f, g, d] of [[523, 0.16, 2.2], [1318, 0.1, 3], [2093, 0.07, 4.5], [3389, 0.04, 6]] as const)
+          tone(out, at, 1.6, () => f, (t) => Math.min(1, t * 400) * Math.exp(-t * d), g);
+        cymbal(out, at, 0.12, 0.15, rnd);
+        break;
+      case "grind": {
+        // Heavy stone dragged on stone or sand: low, rough noise with a wandering judder.
+        const i0 = Math.round(at * SR);
+        const len = 1.2;
+        let low = 0;
+        for (let i = 0; i < len * SR && i0 + i < n; i++) {
+          const t = i / SR;
+          low += (rnd() * 2 - 1 - low) * 0.06;
+          const judder = 0.6 + 0.4 * Math.abs(Math.sin(t * 38 + Math.sin(t * 7) * 2));
+          out[i0 + i] += low * judder * Math.sin((Math.PI * t) / len) ** 0.6 * 1.4;
+        }
+        tom(out, at + len - 0.15, 80, 45, 0.45, rnd);
+        break;
+      }
+      case "rumble": {
+        // An earthquake: a deep rolling rumble that shakes in and out over two seconds.
+        const i0 = Math.round(at * SR);
+        let low = 0;
+        for (let i = 0; i < 2.2 * SR && i0 + i < n; i++) {
+          const t = i / SR;
+          low += (rnd() * 2 - 1 - low) * 0.012;
+          const shake = 0.55 + 0.45 * Math.sin(t * 17 + Math.sin(t * 5) * 3);
+          out[i0 + i] += low * shake * Math.sin((Math.PI * t) / 2.2) * 3.2;
+        }
+        tone(out, at, 2.2, (t) => 38 + 6 * Math.sin(t * 9), (t) => Math.sin((Math.PI * t) / 2.2) * 0.8, 0.3);
+        break;
+      }
+      case "chime":
+        // A reveal: three bright bell notes going up, ringing on together.
+        [1319, 1661, 1976].forEach((f, j) => tone(out, at + j * 0.09, 1.6, () => f, (t) => Math.min(1, t * 300) * Math.exp(-t * 2.6), 0.11));
+        break;
+      case "rise":
+        // A build-up into a reveal: noise and a tone sweeping up over 0.9 s, cut clean at the top.
+        tone(out, at, 0.9, (t) => 220 * 2 ** (t * 2.6), (t) => (t / 0.9) ** 2 * Math.min(1, (0.9 - t) * 60), 0.07);
+        {
+          const i0 = Math.round(at * SR);
+          let low = 0;
+          for (let i = 0; i < 0.9 * SR && i0 + i < n; i++) {
+            const t = i / SR;
+            low += (rnd() * 2 - 1 - low) * (0.03 + 0.4 * (t / 0.9));
+            out[i0 + i] += low * (t / 0.9) ** 2 * Math.min(1, (0.9 - t) * 60) * 0.35;
+          }
+        }
+        break;
       default:
         // Ba… dum… tss.
         tom(out, at, 260, 170, 0.55, rnd);

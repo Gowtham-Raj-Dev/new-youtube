@@ -11,6 +11,7 @@ import { join, resolve } from "node:path";
 import { videoDir, voicePieces } from "../src/explainer/explainer";
 import { pickVideo } from "../src/explainer/videos";
 import * as music from "../src/auto/music";
+import { sfxTrack, SFX_KINDS, type SfxKind } from "../src/auto/sfx";
 
 const RATE = 24_000;
 const START = 0.35;
@@ -59,6 +60,35 @@ const MUSIC: Record<string, (s: number, seed: number) => Buffer> = {
 };
 
 type Pace = { start?: number; gap?: number; sceneGap?: number; tail?: number };
+
+/**
+ * Sound effects from the script: a line's `"sfx": [["whoosh", 0], ["pop", 0.4]]` = a kind and how far through
+ * that line (0 = its start, 1 = its end; up to -1 s before it as a negative number of seconds, e.g. -0.3).
+ * Written as 3d/sfx.wav (48 kHz, its own track in the mix and the preview) plus `sfx: [{at, kind}]` in the
+ * timeline. Times follow the line times, so they stay in step when the real voice replaces the draft.
+ */
+type SfxCue = [string, number];
+function sfxEvents(script: { lines: Array<{ n: number; sfx?: SfxCue[] }> } | null, lines: Array<{ n: number; start: number; end: number }>) {
+  const events: Array<{ at: number; kind: SfxKind }> = [];
+  for (const l of lines) {
+    const cues = script?.lines.find((x) => x.n === l.n)?.sfx ?? [];
+    for (const [kind, f] of cues) {
+      if (!SFX_KINDS.includes(kind as SfxKind)) throw new Error(`Line ${l.n}: unknown sfx "${kind}" (known: ${SFX_KINDS.join(", ")})`);
+      const at = f < 0 ? l.start + Math.max(-1, f) : l.start + (l.end - l.start) * Math.min(1, f);
+      events.push({ at: +Math.max(0, at).toFixed(3), kind: kind as SfxKind });
+    }
+  }
+  return events.sort((a, b) => a.at - b.at);
+}
+function writeSfx(out: string, duration: number, events: Array<{ at: number; kind: SfxKind }>) {
+  const file = join(out, "sfx.wav");
+  if (!events.length) {
+    if (existsSync(file)) writeFileSync(file, sfxTrack(duration + 0.5, []));
+    return;
+  }
+  writeFileSync(file, sfxTrack(duration + 2.5, events));
+  console.log(`  sfx: ${events.map((e) => `${e.kind}@${e.at.toFixed(2)}`).join(" ")}`);
+}
 
 /**
  * Lines one after another, a longer breath where the scene changes; one PCM track.
@@ -167,12 +197,14 @@ function layoutFlow(
   });
   const out = join(dir, "3d");
   mkdirSync(out, { recursive: true });
-  writeFileSync(join(out, "timeline.json"), JSON.stringify({ slug: meta.slug, title: script.title, fps: 30, duration, ...(loop ? { loop: true } : {}), lines }, null, 1));
+  const sfx = sfxEvents(script as never, lines);
+  writeFileSync(join(out, "timeline.json"), JSON.stringify({ slug: meta.slug, title: script.title, fps: 30, duration, ...(loop ? { loop: true } : {}), lines, ...(sfx.length ? { sfx } : {}) }, null, 1));
   writeFileSync(join(out, "voice.wav"), wav(pcm));
   const make = MUSIC[musicName] ?? music.brightMusic;
   writeFileSync(join(out, "music.wav"), make(duration + 0.5, seed));
   console.log(`${meta.slug}: ${lines.length} lines in ${runs.length} flowing run(s), ${duration.toFixed(1)} s, music ${musicName} → ${out}`);
   for (const l of lines) console.log(`  ${String(l.n).padStart(2)} ${l.scene.padEnd(10)} ${l.start.toFixed(2)}–${l.end.toFixed(2)}`);
+  writeSfx(out, duration, sfx);
 }
 
 /**
@@ -199,11 +231,13 @@ function layoutDraft(script: { title: string; lines: FlowLine[] }, dir: string, 
   const duration = +(lines[lines.length - 1].end + (pace.tail ?? 0.3)).toFixed(2);
   const out = join(dir, "3d");
   mkdirSync(out, { recursive: true });
-  writeFileSync(join(out, "timeline.json"), JSON.stringify({ slug: meta.slug, title: script.title, fps: 30, duration, draft: true, ...(loop ? { loop: true } : {}), lines }, null, 1));
+  const sfx = sfxEvents(script as never, lines);
+  writeFileSync(join(out, "timeline.json"), JSON.stringify({ slug: meta.slug, title: script.title, fps: 30, duration, draft: true, ...(loop ? { loop: true } : {}), lines, ...(sfx.length ? { sfx } : {}) }, null, 1));
   writeFileSync(join(out, "voice.wav"), wav(Buffer.alloc(Math.ceil(duration * RATE) * 2)));
   const make = MUSIC[musicName] ?? music.brightMusic;
   writeFileSync(join(out, "music.wav"), make(duration + 0.5, seed));
   console.log(`${meta.slug}: DRAFT ${lines.length} lines, ~${duration.toFixed(1)} s (estimated; browser voice in the preview) → ${out}`);
+  writeSfx(out, duration, sfx);
 }
 
 /** JSON from a file, a BOM (Notepad, PowerShell) allowed. */

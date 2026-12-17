@@ -1,6 +1,20 @@
 # ex3d authoring guide: a new Decrypted Things Short (NN.json + NN.js)
 
 Read this instead of the engine. Reference video: `videos/decrypted-things/01.js` + `01.json` (Flight Window Hole).
+
+## 0. Ulagam Ippo originals (27 on) — what differs from the Decrypted guide below
+Everything below applies, with these changes:
+- **Files:** `scripts/ex3d/videos/ulagam-ippo/NN.json` + `NN.js` (no `"scenes"` key: the scene file is the channel's own). Video folder `../Channels/Ulagam Ippo/Videos/NN <folder>/`.
+- **Script head:** `{ "title", "folder", "look": "decrypted-things", "flow": true, "sources": ["<url>", …], "lines": [...] }`. The look gives the toy theme, music, pace and loop. `sources` = where each fact was checked (not read by the engine).
+- **Every command takes `--c=ulagam-ippo`:** `node .local/ex-3d-prep.js --c=ulagam-ippo --v=NN --draft`, stills `node scripts/ex3d/locked.mjs node scripts/ex3d/render.mjs --c=ulagam-ippo --v=NN --still=…`.
+- **Voice:** the channel's boy voice (8-year-old Tamil boy, cheerful), recorded later as one take. Write lines a kid says to friends: simple spoken Tamil, short sentences, "நாமளே ஒரு … செஞ்சு பாக்கலாம்" build-it story.
+- **The loop (the user's main rule):** line 1 starts with **"இதுக்குத்தான் …"** and the last line repeats it exactly (`"same": 1`). The `hook` and `outro` scenes are the same shot (one function with a mode), so the end flows straight back into the start.
+- **Watermark** "@UlagamIppo" bottom right (y ≈ 1868), same place as Decrypted.
+- **THUMB:** exported from NN.js as in section 3. The text is centred as one block by default. Use 2 big lines plus the call-out `{ "text": "வாங்க <em>பாக்கலாம்</em>", "kind": "banner", "size": 72, "y": 0, "color": "#0b1d4a", "stroke": "#030a1f", "tilt": 0.025 }`. Few words, large, readable on a phone. `at` must be a frame where the hero object is fully built and centred.
+- **Sound effects** (new): any line may have `"sfx": [["kind", f], …]`. `f` is how far through that line (0 = start, 1 = end), or a negative number = seconds before the line starts (≥ -1). Match them to your visual events (`at(c, i, f)` uses the same f). Kinds: `whoosh` (camera move, thing flies in), `pop` (object appears), `tick`, `ding` (right answer), `thud` (heavy thing lands), `boom`, `splash` (water), `clang` (metal), `grind` (stone dragged), `rumble` (earthquake), `chime` (reveal, its name), `rise` (build-up before a reveal), `wind`, `sting`. About 1–3 per line, never on every word; always a `chime` (or `ding`) on the name reveal and a sound on the hook's first beat. Re-run the draft prep after changing them; it prints every cue time.
+- **Ancient topics:** keep the bright toy look (clear sky, warm sandstone, terracotta, bronze, green fields), not dark ruins. Oversized hero objects, simple people (kit/people.js) for scale. No text baked into 3D.
+- **Facts:** only what reliable sources support. When something is a researchers' explanation and not proven, the line says so in kid words ("இப்படித்தான் பண்ணியிருக்கலாம்னு சொல்றாங்க").
+- **YouTube text:** after the draft prep made the folder, write `<video folder>/<NN folder>.txt` in the format of `Videos/18 Railway Track Stones/18 Railway Track Stones.txt` (TITLE with `#shorts`, Tamil DESCRIPTION + one English paragraph + the like/subscribe/comment lines + the ℹ️ line with "Voice: AI text-to-speech", hashtags, TAGS ≤ 500 chars).
 The skeleton at the end was rendered and checked (stills + sheet) on 2026-12-16.
 
 **Files per video** (paths from `functions/`):
