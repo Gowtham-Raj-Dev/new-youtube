@@ -1,0 +1,33 @@
+{
+ "title": "கல் தூண் தட்டினா பாட்டு பாடுமா? 🎵 Hampi Musical Pillars ரகசியம்",
+ "folder": "Musical Stone Pillars",
+ "look": "decrypted-things",
+ "flow": true,
+ "sources": [
+  "https://physicstoday.aip.org/news/musical-pillars-made-of-solid-granite",
+  "https://www.tribuneindia.com/news/schools/the-temple-with-musical-pillars-129855",
+  "https://www.incredibleindia.gov.in/en/karnataka/hampi/vitthala-temple-complex",
+  "https://www.freepressjournal.in/amp/lifestyle/hampis-vijaya-vitthala-temples-serene-sounds-just-a-scan-away-know-more-about-qr-code-system-to-hear-musical-stone-pillars",
+  "https://www.deccanherald.com/india/karnataka/hampi-musical-pillars-heritage-activists-strike-a-note-of-caution-939498.html",
+  "https://en.wikipedia.org/wiki/Nellaiappar_Temple",
+  "https://www.sahapedia.org/pillars-sing-architectural-marvels-indian-temples"
+ ],
+ "lines": [
+  { "n": 1, "take": "all", "scene": "hook", "text": "இதுக்குத்தான் இந்த கல் தூண், தட்டினா பாட்டு பாடுது!", "sfx": [["whoosh", 0.02], ["ding", 0.62]] },
+  { "n": 2, "take": "all", "scene": "carve", "text": "எப்படின்னு புரிய, நாமளே ஒரு கல் தூண் செஞ்சு பாக்கலாம்.", "sfx": [["thud", 0.55]] },
+  { "n": 3, "take": "all", "scene": "carve", "text": "ஒரு பெரிய கருங்கல் எடுங்க. சுத்தி மெல்லிய குட்டி தூண்களா செதுக்குங்க.", "sfx": [["grind", 0.35], ["pop", 0.8]] },
+  { "n": 4, "take": "all", "scene": "carve", "text": "உள்ள ஓட்டையோ, மணியோ எதுவும் இல்ல. எல்லாமே ஒரே கெட்டியான கல்லு.", "sfx": [["whoosh", 0.25], ["ding", 0.8]] },
+  { "n": 5, "take": "all", "scene": "tap", "text": "இப்போ ஒரு குட்டி தூணை, விரலால மெதுவா தட்டுங்க...", "sfx": [["whoosh", 0.05]] },
+  { "n": 6, "take": "all", "scene": "tap", "text": "டிங்ங்... ஒரு இசை ஸ்வரம் கேக்குது!","sfx": [["ding", 0.05]] },
+  { "n": 7, "take": "all", "scene": "tap", "text": "தட்டும்போது அந்த மெல்லிய தூண் வேகமா அதிருது. அந்த அதிர்வு தான் சத்தம்." },
+  { "n": 8, "take": "all", "scene": "pitch", "text": "பக்கத்து தூணை தட்டுங்க. அதோட நீளமும் தடிமனும் வேற, அதனால ஸ்வரமும் வேற!", "sfx": [["ding", 0.28]] },
+  { "n": 9, "take": "all", "scene": "pitch", "text": "நீளமான தூண் மெதுவா அதிரும், கீழ் ஸ்வரம். குட்டையான தூண் வேகமா அதிரும், மேல் ஸ்வரம்.", "sfx": [["ding", 0.08], ["ding", 0.58]] },
+  { "n": 10, "take": "all", "scene": "tune", "text": "இப்படி தூண் தூணா தட்டினா... ச, ரி, க, ம... ஒரு பாட்டே வாசிக்கலாம்!", "sfx": [["ding", 0.36], ["ding", 0.5], ["chime", 0.66]] },
+  { "n": 11, "take": "all", "scene": "tune", "text": "சிற்பிகள் செதுக்கி செதுக்கி, தட்டி தட்டி ஸ்வரம் சேத்திருக்கலாம்னு சொல்றாங்க.", "sfx": [["clang", 0.2]] },
+  { "n": 12, "take": "all", "scene": "hampi", "text": "இப்படி 56 இசைத் தூண்கள், ஹம்பி விட்டலர் கோயில்ல இருக்கு. 500 வருஷத்துக்கு மேல பழசு!", "say": "இப்படி ஐம்பத்தாறு இசைத் தூண்கள், ஹம்பி விட்டலர் கோயில்ல இருக்கு. ஐநூறு வருஷத்துக்கு மேல பழசு!", "sfx": [["whoosh", -0.3], ["pop", 0.3]] },
+  { "n": 13, "take": "all", "scene": "nellai", "text": "நம்ம திருநெல்வேலி நெல்லையப்பர் கோயில்லயும், ஒரே கல்லுல 48 குட்டி தூண் கொண்ட இசைத் தூண் இருக்கு!", "say": "நம்ம திருநெல்வேலி நெல்லையப்பர் கோயில்லயும், ஒரே கல்லுல நாப்பத்தெட்டு குட்டி தூண் கொண்ட இசைத் தூண் இருக்கு!", "sfx": [["whoosh", -0.3], ["pop", 0.62]] },
+  { "n": 14, "take": "all", "scene": "ban", "text": "ஆனா வருஷக்கணக்கா தட்டி தட்டி, தூண்கள் சேதமாகுது. அதனால இப்போ அங்க தட்டக்கூடாது.", "sfx": [["sting", 0.72]] },
+  { "n": 15, "take": "all", "scene": "name", "text": "ஒரே கல்லு, பல ஸ்வரம். இதுக்கு பேரு இசைத் தூண்கள்!", "sfx": [["rise", -0.8], ["chime", 0.6]] },
+  { "n": 16, "take": "all", "same": 1, "scene": "outro", "text": "இதுக்குத்தான் இந்த கல் தூண், தட்டினா பாட்டு பாடுது!", "sfx": [["whoosh", 0.02], ["ding", 0.62]] }
+ ]
+}

@@ -1,0 +1,34 @@
+{
+ "title": "பிரமிடு கல்லை இழுக்க மணல்ல தண்ணி ஊத்தினாங்களா? 😳 Pyramid Wet Sand Secret",
+ "folder": "Pyramid Wet Sand",
+ "look": "decrypted-things",
+ "flow": true,
+ "sources": [
+  "https://iop.uva.nl/content/news/2014/00/prl-egyptian-pyramids.html",
+  "https://phys.org/news/2014-04-ancient-egyptians-pyramid-stones-sand.html",
+  "https://www.livescience.com/45285-how-egyptians-moved-pyramid-stones.html",
+  "https://www.pbs.org/wgbh/nova/pyramid/geometry/blocks.html",
+  "https://www.ebsco.com/research-starters/history/great-pyramid",
+  "https://archaeology.org/news/2081-140502-egypt-pyramid-sand",
+  "https://www.wikiwand.com/en/articles/Djehutihotep"
+ ],
+ "lines": [
+  { "n": 1, "take": "all", "scene": "hook", "text": "இதுக்குத்தான் அந்த ஆளு மணல்ல தண்ணி ஊத்துறாரு!", "sfx": [["whoosh", 0], ["splash", 0.45]] },
+  { "n": 2, "take": "all", "scene": "pyramid", "text": "எகிப்து பெரிய பிரமிடுல சுமார் 23 லட்சம் கல்லு. ஒவ்வொன்னும் சராசரியா 2 டன்னுக்கு மேல!", "say": "எகிப்து பெரிய பிரமிடுல சுமார் இருபத்து மூணு லட்சம் கல்லு. ஒவ்வொன்னும் சராசரியா ரெண்டு டன்னுக்கு மேல!", "sfx": [["rise", 0.05], ["thud", 0.8]] },
+  { "n": 3, "take": "all", "scene": "pyramid", "text": "அப்போ லாரியும் இல்ல, கிரேனும் இல்ல. அப்புறம் எப்படி கொண்டு வந்தாங்க?", "sfx": [["pop", 0.12], ["pop", 0.35], ["sting", 0.62]] },
+  { "n": 4, "take": "all", "scene": "sled", "text": "நாமளே ஒரு பெரிய கல்லை இழுத்து பாக்கலாம். முதல்ல மரத்துல ஒரு சறுக்கு வண்டி.", "sfx": [["whoosh", 0], ["pop", 0.72]] },
+  { "n": 5, "take": "all", "scene": "sled", "text": "கல்லை அது மேல ஏத்தி, கயிறு கட்டி, எல்லாரும் சேர்ந்து இழுங்க!", "sfx": [["thud", 0.22], ["grind", 0.7]] },
+  { "n": 6, "take": "all", "scene": "dry", "text": "ஆனா காஞ்ச மணல்ல, வண்டி உள்ள அமுங்குது.", "sfx": [["grind", 0.25]] },
+  { "n": 7, "take": "all", "scene": "dry", "text": "முன்னாடி மணல் குவியலா சேருது. நகரவே மாட்டேங்குது!", "sfx": [["grind", 0.1], ["sting", 0.75]] },
+  { "n": 8, "take": "all", "scene": "water", "text": "சரி, வண்டிக்கு முன்னாடி மணல்ல கொஞ்சம் தண்ணி ஊத்துவோம்.", "sfx": [["whoosh", 0.05], ["splash", 0.6]] },
+  { "n": 9, "take": "all", "scene": "water", "text": "ஈர மணல் கெட்டியாகுது. இப்போ வண்டி சர்ருன்னு சறுக்குது!", "sfx": [["whoosh", 0.45], ["ding", 0.85]] },
+  { "n": 10, "take": "all", "scene": "grains", "text": "எப்படி? தண்ணி துளி, மணல் துகள்களுக்கு நடுவுல குட்டி பாலம் போட்டு பிடிக்குது.", "sfx": [["whoosh", 0], ["pop", 0.45], ["pop", 0.62]] },
+  { "n": 11, "take": "all", "scene": "lab", "text": "இதை 2014-ல ஆம்ஸ்டர்டாம் விஞ்ஞானிகள் லேப்ல டெஸ்ட் பண்ணாங்க.", "say": "இதை ரெண்டாயிரத்து பதினாலுல ஆம்ஸ்டர்டாம் விஞ்ஞானிகள் லேப்ல டெஸ்ட் பண்ணாங்க.", "sfx": [["whoosh", 0], ["pop", 0.55]] },
+  { "n": 12, "take": "all", "scene": "lab", "text": "சரியான அளவு தண்ணி ஊத்தினா, இழுக்குற சக்தி பாதியா குறையுது!", "sfx": [["tick", 0.35], ["ding", 0.8]] },
+  { "n": 13, "take": "all", "scene": "lab", "text": "ஆனா ரொம்ப தண்ணி ஊத்தினா சேறாகிடும். அதுவும் வேலைக்கு ஆகாது.", "sfx": [["splash", 0.25], ["sting", 0.8]] },
+  { "n": 14, "take": "all", "scene": "painting", "text": "சுமார் 3,900 வருஷம் பழைய ஒரு எகிப்து கல்லறை ஓவியத்தை பாருங்க.", "say": "சுமார் மூவாயிரத்து தொள்ளாயிரம் வருஷம் பழைய ஒரு எகிப்து கல்லறை ஓவியத்தை பாருங்க.", "sfx": [["wind", 0], ["whoosh", 0.35]] },
+  { "n": 15, "take": "all", "scene": "painting", "text": "பெரிய சிலையை வண்டில இழுக்குறாங்க. முன்னாடி ஒருத்தர் மணல்ல தண்ணி ஊத்துறாரு!", "sfx": [["rise", 0.3], ["pop", 0.72]] },
+  { "n": 16, "take": "all", "scene": "painting", "text": "இது ஜெஹுட்டிஹோடெப் ஓவியம். இப்படித்தான் இழுத்திருக்கலாம்னு சொல்றாங்க!", "sfx": [["chime", 0.08]] },
+  { "n": 17, "take": "all", "same": 1, "scene": "outro", "text": "இதுக்குத்தான் அந்த ஆளு மணல்ல தண்ணி ஊத்துறாரு!" }
+ ]
+}

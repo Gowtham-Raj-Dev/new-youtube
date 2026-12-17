@@ -1,0 +1,31 @@
+{
+ "title": "1,900 வருஷம் முன்னாடியே நிலநடுக்க Alarm! 🐉 Zhang Heng Seismoscope ரகசியம்",
+ "folder": "Dragon Earthquake Detector",
+ "look": "decrypted-things",
+ "flow": true,
+ "sources": [
+  "https://en.wikipedia.org/wiki/Zhang_Heng",
+  "https://en.wikipedia.org/wiki/Seismometer",
+  "https://www.ebsco.com/research-starters/biography/zhang-heng",
+  "https://collection.sciencemuseumgroup.org.uk/objects/co54055/model-of-the-zhang-heng-seismoscope-seismoscope",
+  "https://www.scmp.com/news/china/science/article/3318318/chinese-scientists-seek-recreate-lost-wonder-antiquity-zhang-hengs-quake-sensor"
+ ],
+ "lines": [
+  { "n": 1, "take": "all", "scene": "hook", "text": "இதுக்குத்தான் இந்த ட்ராகன் வாயில உருண்டை வெச்சிருக்காங்க.", "sfx": [["whoosh", -0.3], ["pop", 0.45]] },
+  { "n": 2, "take": "all", "scene": "quake", "text": "சுமார் 1,900 வருஷம் முன்னாடி, சீனாவுல அடிக்கடி நிலநடுக்கம் வரும்.", "say": "சுமார் ஆயிரத்து தொள்ளாயிரம் வருஷம் முன்னாடி, சீனாவுல அடிக்கடி நிலநடுக்கம் வரும்.", "sfx": [["tick", 0.1], ["rumble", 0.55]] },
+  { "n": 3, "take": "all", "scene": "quake", "text": "தூரத்துல நடந்தா, அந்த செய்தி வந்து சேரவே பல நாள் ஆகும்.", "sfx": [["whoosh", 0.1], ["tick", 0.7]] },
+  { "n": 4, "take": "all", "scene": "build", "text": "நாமளே ஒரு நிலநடுக்க Alarm செஞ்சு பாக்கலாம்.", "say": "நாமளே ஒரு நிலநடுக்க அலாரம் செஞ்சு பாக்கலாம்.", "sfx": [["whoosh", -0.3], ["thud", 0.6]] },
+  { "n": 5, "take": "all", "scene": "build", "text": "ஒரு பெரிய வெண்கல ஜாடி. சுத்தி எட்டு திசைக்கும் எட்டு ட்ராகன்.", "sfx": [["clang", 0.1], ["pop", 0.55], ["pop", 0.75]] },
+  { "n": 6, "take": "all", "scene": "build", "text": "ஒவ்வொரு ட்ராகன் வாயிலயும் ஒரு வெண்கல உருண்டை.", "sfx": [["pop", 0.5], ["clang", 0.7]] },
+  { "n": 7, "take": "all", "scene": "build", "text": "கீழ, வாய திறந்துகிட்டு எட்டு தவளை.", "sfx": [["pop", 0.35], ["pop", 0.6]] },
+  { "n": 8, "take": "all", "scene": "inside", "text": "உள்ள இப்படி ஒரு ஊசல் இருந்திருக்கலாம்னு சொல்றாங்க.", "sfx": [["whoosh", -0.3], ["tick", 0.6]] },
+  { "n": 9, "take": "all", "scene": "inside", "text": "தூரத்துல நிலநடுக்கம் வந்தா, இங்க தரை லேசா தான் ஆடும். நமக்கு தெரியவே தெரியாது.", "sfx": [["rumble", 0.15]] },
+  { "n": 10, "take": "all", "scene": "inside", "text": "ஆனா உள்ள இருக்குற ஊசல், அதிர்வு வந்த பக்கமா சாயும்.", "sfx": [["whoosh", 0.4]] },
+  { "n": 11, "take": "all", "scene": "inside", "text": "அது ஒரு ட்ராகன் வாயில இருக்குற உருண்டைய தள்ளிவிடும்.", "sfx": [["clang", 0.55]] },
+  { "n": 12, "take": "all", "scene": "inside", "text": "டிங்! உருண்டை தவளை வாயில விழுது. அந்த பக்கம் தான் நிலநடுக்கம்!", "sfx": [["ding", 0.05], ["whoosh", 0.6]] },
+  { "n": 13, "take": "all", "scene": "court", "text": "ஒரு நாள் உருண்டை விழுந்துச்சு. ஆனா யாருக்குமே நிலநடுக்கம் தெரியல!", "sfx": [["whoosh", -0.3], ["ding", 0.25], ["sting", 0.8]] },
+  { "n": 14, "take": "all", "scene": "court", "text": "சில நாள் கழிச்சு, அந்த திசையில இருந்து ஒரு தூதுவர் வந்தாரு. அங்க நிலநடுக்கம்!", "sfx": [["whoosh", 0.1], ["ding", 0.85]] },
+  { "n": 15, "take": "all", "scene": "name", "text": "இதுக்கு பேரு Seismoscope. செஞ்சவர், Zhang Heng!", "say": "இதுக்கு பேரு, சீஸ்மோஸ்கோப். செஞ்சவர், ஜாங் ஹெங்!", "sfx": [["rise", -0.6], ["chime", 0.3], ["chime", 0.75]] },
+  { "n": 16, "take": "all", "same": 1, "scene": "outro", "text": "இதுக்குத்தான் இந்த ட்ராகன் வாயில உருண்டை வெச்சிருக்காங்க.", "sfx": [["whoosh", -0.3], ["pop", 0.45]] }
+ ]
+}
