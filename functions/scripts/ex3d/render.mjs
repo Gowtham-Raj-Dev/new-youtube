@@ -269,7 +269,7 @@ const r = spawnSync(FFMPEG, ["-y", "-hide_banner", "-loglevel", "error",
   "[1:a]aresample=48000,highpass=f=70,acompressor=threshold=-18dB:ratio=3,volume=1.6,aformat=channel_layouts=stereo,asplit[voice][key];" +
     "[2:a]volume=0.32[music];[music][key]sidechaincompress=threshold=0.04:ratio=3:attack=30:release=600[bed];" +
     (hasSfx
-      ? "[3:a]aresample=48000,volume=0.55,aformat=channel_layouts=stereo[fx];[voice][bed][fx]amix=inputs=3:duration=first:normalize=0,alimiter=limit=0.95[a]"
+      ? "[3:a]aresample=48000,volume=0.42,aformat=channel_layouts=stereo[fx];[voice][bed][fx]amix=inputs=3:duration=first:normalize=0,alimiter=limit=0.95[a]"
       : "[voice][bed]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.95[a]"),
   "-map", "0:v", "-map", "[a]", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-movflags", "+faststart", "-t", String(tl.duration), final], { stdio: "inherit" });
 if (r.status !== 0) throw new Error("mix failed");

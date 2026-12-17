@@ -3,7 +3,11 @@
  * sparkles and a name tag. Each takes the 2D context X and draws centred at (x, y); `a` is 0–1
  * (fade + pop). Use them from a scene's update(t): ui.draw.push((X) => cross(X, 540, 700, 160, a)).
  */
-const pop = (a) => (a < 0.6 ? 0.6 + (a / 0.6) * 0.55 : 1.15 - ((a - 0.6) / 0.4) * 0.15);
+// A smooth grow (0.85 → 1, eased, no overshoot): the user wants calm, smooth motion (2026-12-17), not a bounce.
+const pop = (a) => {
+  const x = Math.min(1, Math.max(0, a));
+  return 0.85 + 0.15 * x * x * (3 - 2 * x);
+};
 
 function shadow(X) {
   X.shadowColor = "rgba(0,0,0,.28)";

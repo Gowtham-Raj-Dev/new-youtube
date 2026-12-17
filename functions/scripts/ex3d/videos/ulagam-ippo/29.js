@@ -375,11 +375,11 @@ function intro(c) {
       glide(keys, t, 36);
       const f = k(t, tF0, tF1);
       fridge.visible = f > 0.01;
-      fridge.scale.setScalar(Math.max(0.001, f * (1 + 0.15 * Math.sin(f * Math.PI))));
+      fridge.scale.setScalar(Math.max(0.001, f));
       ice.forEach((b, i) => {
         const s = k(t, tI + i * 0.08, tI + i * 0.08 + 0.3);
         b.visible = s > 0.01;
-        b.scale.setScalar(Math.max(0.001, s * (1 + 0.2 * Math.sin(s * Math.PI))));
+        b.scale.setScalar(Math.max(0.001, s));
         b.position.copy(b.userData.p);
       });
       const yrs = Math.round(ease(clamp01((t - c.s(0) - 0.1) / (tF0 - c.s(0) - 0.2))) * 2400);
@@ -831,7 +831,7 @@ function section(c, tl, mode) {
       });
       const grow = S ? k(t, tD0, tD1) : 1;
       d.group.visible = grow > 0.01;
-      d.group.scale.set(1, Math.max(0.001, grow * (1 + 0.06 * Math.sin(grow * Math.PI))), 1);
+      d.group.scale.set(1, Math.max(0.001, grow), 1);
       // Hot air rising up the cone (line 11) — and the summer heat outside.
       const ha = S ? win(t, tH, c.e(1) + 0.2, 0.3, 0.3) : 0;
       hot.forEach((h, i) => {

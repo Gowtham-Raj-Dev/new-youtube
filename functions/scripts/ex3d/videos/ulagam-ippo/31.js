@@ -414,9 +414,9 @@ function pyramid(c) {
       man.pose("Idle", t);
       const lo = k(t, tLo - 0.2, tLo + 0.15), cr = k(t, tCr - 0.2, tCr + 0.15);
       lorry.visible = lo > 0.01;
-      lorry.scale.setScalar(Math.max(0.001, lo * (1 + 0.15 * Math.sin(lo * Math.PI))));
+      lorry.scale.setScalar(Math.max(0.001, lo));
       crane.visible = cr > 0.01;
-      crane.scale.setScalar(Math.max(0.001, cr * (1 + 0.15 * Math.sin(cr * Math.PI))));
+      crane.scale.setScalar(Math.max(0.001, cr));
       const count = Math.round(ease(clamp01((t - c.s(0)) / (tB1 - c.s(0)))) * 2300000);
       const ca = win(t, c.s(0) + 0.2, c.e(0) + 0.3, 0.25, 0.2);
       ui.draw.push((X) => {

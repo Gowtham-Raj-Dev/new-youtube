@@ -274,7 +274,7 @@ function main() {
   if (!chDir) throw new Error(`No channel with key "${c}"`);
   const own = readJson(join(chDir, "channel.json"));
   const no = (argOf("v") ?? "").padStart(2, "0");
-  const script = readJson(join(SCRIPTS, own.key, `${no}.json`)) as { title: string; folder?: string; flow?: boolean; look?: string; lines: Array<{ n: number; scene: string; text: string; take?: string }> };
+  const script = readJson(join(SCRIPTS, own.key, `${no}.json`)) as { title: string; folder?: string; flow?: boolean; look?: string; music?: string; lines: Array<{ n: number; scene: string; text: string; take?: string }> };
   // A mirror's music, pace and loop come from the channel it copies ("look").
   const lookDir = script.look && readdirSync(CHANNELS).map((d) => join(CHANNELS, d)).find((d) => existsSync(join(d, "channel.json")) && readJson(join(d, "channel.json")).key === script.look);
   const ch = lookDir ? { ...readJson(join(lookDir, "channel.json")), key: own.key } : own;
@@ -291,7 +291,7 @@ function main() {
   if (process.argv.includes("--draft")) {
     const real = existsSync(vdir) && readdirSync(vdir).some((f) => f.endsWith(".flow.json") || /^\d+\.pcm$/.test(f));
     if (real && !process.argv.includes("--force")) throw new Error(`Video ${no} already has its real voice: a draft would replace its timeline (add --force to do it anyway)`);
-    layoutDraft(script as { title: string; lines: FlowLine[] }, dir, { slug }, ch.music ?? "bright", Number(no) || 1, ch.pace ?? {}, !!ch.loop);
+    layoutDraft(script as { title: string; lines: FlowLine[] }, dir, { slug }, (script as { music?: string }).music ?? ch.music ?? "bright", Number(no) || 1, ch.pace ?? {}, !!ch.loop);
     return;
   }
   if (script.flow) {
@@ -302,7 +302,7 @@ function main() {
       if (!existsSync(flowFile)) throw new Error(`No ${name}.flow.json: run ex-3d-voice --c=${ch.key} --v=${no}`);
       takes[name] = { pcm: readFileSync(join(vdir, `${name}.pcm`)), flow: readJson(flowFile) };
     }
-    layoutFlow(takes, script as { title: string; lines: FlowLine[] }, dir, { slug }, ch.music ?? "bright", Number(no) || 1, ch.pace ?? {}, !!ch.loop);
+    layoutFlow(takes, script as { title: string; lines: FlowLine[] }, dir, { slug }, (script as { music?: string }).music ?? ch.music ?? "bright", Number(no) || 1, ch.pace ?? {}, !!ch.loop);
     return;
   }
   const pieces = script.lines.map((l) => {
@@ -313,7 +313,7 @@ function main() {
     const same = meta.words.length === l.text.split(/\s+/).filter(Boolean).length;
     return { n: l.n, scene: l.scene, text: l.text, pcm: readFileSync(pcmFile), words: same ? meta.words : undefined };
   });
-  layout(pieces, dir, { slug, title: script.title }, ch.music ?? "bright", Number(no) || 1, ch.pace ?? {}, !!ch.loop);
+  layout(pieces, dir, { slug, title: script.title }, (script as { music?: string }).music ?? ch.music ?? "bright", Number(no) || 1, ch.pace ?? {}, !!ch.loop);
 }
 
 main();

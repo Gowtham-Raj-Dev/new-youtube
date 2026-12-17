@@ -534,15 +534,15 @@ function build(c) {
       s.dragons.forEach((d, i) => {
         const p = k(t, tD(i), tD(i) + 0.3);
         d.group.visible = p > 0.01;
-        d.group.scale.setScalar(Math.max(0.001, p * (1 + 0.2 * Math.sin(p * Math.PI))));
+        d.group.scale.setScalar(Math.max(0.001, p));
         const bp = k(t, tB(i), tB(i) + 0.25);
         d.ball.visible = bp > 0.01;
-        d.ball.scale.setScalar(Math.max(0.001, bp * (1 + 0.4 * Math.sin(bp * Math.PI))));
+        d.ball.scale.setScalar(Math.max(0.001, bp));
       });
       s.toads.forEach((td, i) => {
         const p = k(t, tT(i), tT(i) + 0.3);
         td.group.visible = p > 0.01;
-        td.group.scale.setScalar(Math.max(0.001, p * (1 + 0.2 * Math.sin(p * Math.PI))));
+        td.group.scale.setScalar(Math.max(0.001, p));
       });
       const r8 = k(t, tD(0), tD(7) + 0.3);
       ringG.visible = r8 > 0.01;

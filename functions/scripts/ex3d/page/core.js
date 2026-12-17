@@ -337,6 +337,8 @@ const THEMES = {
     vignette: [30, 24, 40, 0.16],
     fade: "#ffffff",
     cut: true,
+    // Smooth (the user, 2026-12-17: "vfx smooth ha erukanum"): a 0.45 s crossfade between shots instead of a hard cut.
+    xfade: 0.45,
     label: { "": ["rgba(255,255,255,.96)", "#ff9f1c", "#14213d"], cool: ["rgba(232,246,255,.97)", "#2f9be8", "#0c3555"], hot: ["rgba(255,238,230,.97)", "#ef3b2c", "#5a1204"], good: ["rgba(234,250,238,.97)", "#22b04b", "#0b3d1a"] },
     stem: [255, 159, 28],
     dot: ["#ffbf4d", "#14213d"],
@@ -346,7 +348,7 @@ const THEMES = {
     hook: { ink: "#fff", em: "#ffd23c", stroke: "#14213d" },
     // Shorts-style captions low in the frame (the user, 2026-12-16): big bold white, thick navy outline,
     // the word being said in yellow (times guessed by letters when the voice gives none), a pop on each chunk.
-    cap: { ink: "#fff", stroke: "#0b1430", now: "#ffd23c", guess: true, size: 76, lead: 92, y: 1590, max: 800, width: 16, pop: true },
+    cap: { ink: "#fff", stroke: "#0b1430", now: "#ffd23c", guess: true, size: 76, lead: 92, y: 1590, max: 800, width: 16, pop: false },
   },
 };
 function makeTheme(spec) {
@@ -436,8 +438,9 @@ function wrap(text, font, max) {
 function drawLabel({ text, x, y, a, kind }) {
   const [bg, border, ink] = THEME.label[kind] ?? THEME.label[""];
   X.save();
-  X.globalAlpha = a;
-  X.translate(0, (1 - a) * 30);
+  const e = ease(a);
+  X.globalAlpha = e;
+  X.translate(0, (1 - e) * 24);
   X.font = '46px "Lab"';
   const w = X.measureText(text).width + 62, h = 84;
   // The pill stays on screen and clear of the Shorts buttons; stem and dot stay at the real point.
@@ -714,6 +717,8 @@ function wrapWords(words, font, max) {
   return out;
 }
 
+/** The previous shot during a crossfade (made on first use, the size of OUT). */
+let XF_CV = null;
 /** Draws frame t onto OUT (the preview shows OUT live; the recorder encodes it). */
 function compose(t) {
   const { groups, caps } = PLAN;
@@ -732,25 +737,55 @@ function compose(t) {
   const thumb = inThumb && TH;
   if (thumb) t = TH.at;
   const g = groups.find((x) => t >= x.from && t < x.to) ?? groups[groups.length - 1];
-  ui.labels = [];
-  ui.draw = [];
-  ui.note = null;
-  ui.hook = null;
-  ui.host = 0;
-  ui.backdrop = null;
+  const resetUi = () => {
+    ui.labels = [];
+    ui.draw = [];
+    ui.note = null;
+    ui.hook = null;
+    ui.host = 0;
+    ui.backdrop = null;
+  };
+  /** The 3D picture (with its 2D backdrop, else black) drawn onto context C. */
+  const paintShot = (C) => {
+    C.setTransform(S, 0, 0, S, 0, 0);
+    C.globalAlpha = 1;
+    C.fillStyle = "#000";
+    C.fillRect(0, 0, W, H);
+    if (ui.backdrop) {
+      C.save();
+      ui.backdrop(C, t);
+      C.restore();
+    }
+    C.drawImage(canvas, 0, 0, W, H);
+  };
+  // Crossfade (theme.xfade s): for a moment after a scene change the previous shot, still moving, fades out
+  // over the new one. Its labels and icons are left out, so only the pictures blend.
+  const gi = groups.indexOf(g);
+  const XF = THEME.xfade ?? 0;
+  const xp = !thumb && XF > 0 && gi > 0 && t < g.from + XF ? 1 - ease((t - g.from) / XF) : 0;
+  if (xp > 0.002) {
+    resetUi();
+    groups[gi - 1].scene.update(t);
+    renderer.render(groups[gi - 1].scene.scene, camera);
+    if (!XF_CV) {
+      XF_CV = document.createElement("canvas");
+      XF_CV.width = X.canvas.width;
+      XF_CV.height = X.canvas.height;
+    }
+    paintShot(XF_CV.getContext("2d"));
+  }
+  resetUi();
   g.scene.update(t);
   renderer.render(g.scene.scene, camera);
-  X.setTransform(S, 0, 0, S, 0, 0);
-  X.globalAlpha = 1;
   // A 2D backdrop behind the 3D (scenes with no background), else black under it.
-  X.fillStyle = "#000";
-  X.fillRect(0, 0, W, H);
-  if (ui.backdrop) {
-    X.save();
-    ui.backdrop(X, t);
-    X.restore();
+  paintShot(X);
+  if (xp > 0.002) {
+    X.setTransform(1, 0, 0, 1, 0, 0);
+    X.globalAlpha = xp;
+    X.drawImage(XF_CV, 0, 0);
+    X.setTransform(S, 0, 0, S, 0, 0);
+    X.globalAlpha = 1;
   }
-  X.drawImage(canvas, 0, 0, W, H);
   X.drawImage(VIGNETTE, 0, 0, W, H);
   if (thumb) {
     drawThumb(TH, t);

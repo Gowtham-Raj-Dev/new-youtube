@@ -563,7 +563,7 @@ function potScene(c) {
     update(t) {
       glide(keys, t, 36);
       const pp = k(t, T.pop0, T.pop1);
-      pot.group.scale.setScalar(Math.max(0.001, pp * (1 + 0.15 * Math.sin(pp * Math.PI))));
+      pot.group.scale.setScalar(Math.max(0.001, pp));
       pot.open(k(t, T.open0, T.open1) * (1 - k(t, T.close0, T.close1)));
       const fi = clamp01((t - T.ir0) / (T.ir1 - T.ir0));
       irons.forEach((m, i) => drop(m, fi, i % 9));
@@ -669,7 +669,7 @@ function furnaceScene(c) {
       pots.forEach((g, i) => {
         const u = k(t, at(c, 0, 0.08 + i * 0.055), at(c, 0, 0.16 + i * 0.055));
         g.visible = u > 0.001;
-        g.scale.setScalar(0.85 * Math.max(0.001, u * (1 + 0.2 * Math.sin(u * Math.PI))));
+        g.scale.setScalar(0.85 * Math.max(0.001, u));
       });
       const cf = k(t, tCoal, tCoal + 0.6);
       for (let i = 0; i < 140; i++) {
@@ -1006,7 +1006,7 @@ function digScene(c) {
       finds.forEach((f, i) => {
         const u = k(t, tF + i * 0.1, tF + i * 0.1 + 0.3);
         f.visible = u > 0.001;
-        f.scale.setScalar(Math.max(0.001, u * (1 + 0.25 * Math.sin(u * Math.PI))));
+        f.scale.setScalar(Math.max(0.001, u));
       });
       ui.label("fur", "சூளை", new V3(-0.22, -DEP + 0.08, -0.2), win(t, at(c, 0, 0.3), c.e(0) + 0.4, 0.25, 0.2), "hot");
       ui.label("shard", "பானை துண்டு", new V3(0.25, -DEP + 0.06, 0.15), win(t, at(c, 0, 0.42), c.e(0) + 0.4, 0.25, 0.2));

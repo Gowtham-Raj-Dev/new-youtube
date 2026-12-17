@@ -243,7 +243,7 @@
       const s = fxCtx.createBufferSource();
       s.buffer = fxBuf;
       const g = fxCtx.createGain();
-      g.gain.value = 0.8;
+      g.gain.value = 0.6;
       s.connect(g).connect(fxCtx.destination);
       s.start(0, c.at, Math.max(0.05, len));
     });

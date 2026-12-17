@@ -533,7 +533,7 @@ function streetScene(c) {
         const j = HOUSES.indexOf(h.x);
         const u = k(t, at(c, 0, 0.05 + j * 0.1 + (h.s > 0 ? 0 : 0.05)), at(c, 0, 0.2 + j * 0.1 + (h.s > 0 ? 0 : 0.05)));
         h.group.visible = u > 0.001;
-        h.group.scale.set(1, Math.max(0.001, u * (1 + 0.12 * Math.sin(u * Math.PI))), 1);
+        h.group.scale.set(1, Math.max(0.001, u), 1);
       });
       // Line 5–6: the water.
       const w = k(t, tW0, tW0 + 0.4);

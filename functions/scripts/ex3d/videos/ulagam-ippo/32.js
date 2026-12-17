@@ -350,7 +350,7 @@ function temple(scene) {
       for (let i = 0; i < 24; i++) {
         const side = i % 2, j = (i / 2) | 0;
         const f = clamp01((nWheels - i) * 1.0);
-        const s = f > 0.001 ? f * (1 + 0.2 * Math.sin(f * Math.PI)) : 0.0001;
+        const s = f > 0.001 ? f : 0.0001;
         d.position.set(WX(side ? 11 - j : j), 0.8, side ? -PL.z - 0.02 : PL.z + 0.02);
         d.rotation.set(0, side ? Math.PI : 0, 0);
         d.scale.setScalar(s * 0.5);
@@ -360,7 +360,7 @@ function temple(scene) {
       wheels.instanceMatrix.needsUpdate = true;
       for (let i = 0; i < 7; i++) {
         const f = clamp01((nHorses - i) * 1.0);
-        const s = f > 0.001 ? f * (1 + 0.2 * Math.sin(f * Math.PI)) : 0.0001;
+        const s = f > 0.001 ? f : 0.0001;
         const bob = Math.sin(t * 3 + i) * 0.04;
         d.position.set(PL.x1 + 4.8 + (i % 2) * 0.6, bob, (i - 3) * 1.05);
         d.rotation.set(0, 0, 0.04 * Math.sin(t * 3 + i));
@@ -523,9 +523,9 @@ function wheelScene(c) {
       S.guy.pose("Idle", t);
       const fb = k(t, tBig - 0.25, tBig + 0.15), ft = k(t, tThin - 0.25, tThin + 0.15);
       w.big.visible = fb > 0.01;
-      w.big.scale.setScalar(Math.max(0.001, fb * (1 + 0.12 * Math.sin(fb * Math.PI))));
+      w.big.scale.setScalar(Math.max(0.001, fb));
       w.thin.visible = ft > 0.01;
-      w.thin.scale.setScalar(Math.max(0.001, ft * (1 + 0.12 * Math.sin(ft * Math.PI))));
+      w.thin.scale.setScalar(Math.max(0.001, ft));
       w.pin.visible = false;
       w.shade(0, 0);
       w.beads(1);
@@ -576,7 +576,7 @@ function dial(c) {
       // The pin pops out of the hub.
       const fp = k(t, tPin - 0.2, tPin + 0.2);
       w.pin.visible = fp > 0.01;
-      w.pin.scale.set(1, 1, Math.max(0.001, fp * (1 + 0.25 * Math.sin(fp * Math.PI))));
+      w.pin.scale.set(1, 1, Math.max(0.001, fp));
       const h = hourAt(t);
       const ang = shadowAt(h);
       const sunA = k(t, tSun - 0.3, tSun + 0.3);
