@@ -52,11 +52,13 @@ if (THUMB_IMG) console.log(`thumbnail picture: ${path.basename(THUMB_IMG)}`);
 if (tl.draft && !PREVIEW && !arg("still")) throw new Error(`${slug} has only a DRAFT timeline (no voice yet): record its voice before rendering`);
 
 /** Every video of the channel that has a script (for the preview's video list). */
+// --from=NN: the preview's list shows only videos NN and later (e.g. a new batch, not the posted ones).
+const LIST_FROM = Number(arg("from") ?? 0);
 function videoList() {
   const dir = path.join(VIDEOS, CH.key);
   return fs
     .readdirSync(dir)
-    .filter((f) => /^\d+\.json$/.test(f))
+    .filter((f) => /^\d+\.json$/.test(f) && Number(f.replace(".json", "")) >= LIST_FROM)
     .sort()
     .map((f) => {
       const no = f.replace(".json", "");
