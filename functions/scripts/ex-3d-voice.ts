@@ -116,6 +116,8 @@ async function main() {
     if (!existsSync(file)) {
       process.stdout.write(`${take}: recording ${lines.length} lines…\n`);
       // flow scripts: one continuous story, kept whole (ex-3d-prep uses the take as it is, never cut).
+      // Don't add pace words here: on 2026-12-18 "lively/excited kid" and "normal speed, not slow" variants both made
+      // Gemini invent its own story instead of reading the lines. That day it also read this note ~30% slower.
       const flowNote = script.flow
         ? " Read all the lines as ONE continuous, flowing story: each sentence leads naturally into the next, relaxed pace, finish every word fully, never rushed, a natural breath between sentences."
         : "";

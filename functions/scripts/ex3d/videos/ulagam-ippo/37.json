@@ -1,0 +1,178 @@
+{
+ "title": "கீழடி கிணறு ஏன் வளையம் வளையமா? 😳 2,000 வருஷ உறைகிணறு ரகசியம் | Keezhadi",
+ "hookQ": {
+  "lines": [
+   {
+    "text": "கீழடி கிணறு ஏன்",
+    "kind": "ink",
+    "size": 92
+   },
+   {
+    "text": "<em>வளையம்</em> வளையமா?",
+    "kind": "banner",
+    "size": 100
+   }
+  ],
+  "until": 2.6
+ },
+ "folder": "Keezhadi Ring Wells",
+ "look": "decrypted-things",
+ "flow": true,
+ "sources": [
+  "https://en.wikipedia.org/wiki/Keezhadi_excavation_site",
+  "https://www.archaeology.org/news/7864-190731-india-ring-well",
+  "https://www.thenewsminute.com/tamil-nadu/ring-wells-thumb-impression-unearthed-tn-s-keezhadi-archaeological-site-152425",
+  "https://www.dtnext.in/amp/story/news/tamilnadu/excavations-at-keeladi-reveals-existence-of-presangam-era",
+  "https://www.inkl.com/news/first-ring-well-with-design-unearthed-at-keeladi-site",
+  "https://www.inkl.com/news/terracotta-ring-well-unearthed-at-agaram",
+  "https://tnarch.gov.in/node/1273",
+  "https://www.thenewsminute.com/amp/story/tamil-nadu/keezhadi-civilisation-had-advanced-town-planning-suggests-fifth-phase-excavation-111049",
+  "https://byjus.com/question-answer/what-were-ring-wells",
+  "https://sswm.info/sites/default/files/reference_attachments/ABBOT%204000%20Hand%20Dug%20Well%20Manual.pdf",
+  "https://www.pseau.org/outils/ouvrages/wateraid_hand_dug_wells_2013.pdf"
+ ],
+ "lines": [
+  {
+   "n": 1,
+   "take": "all",
+   "scene": "hook",
+   "text": "இதுக்குத்தான் கீழடியில கிணத்த வளையம் வளையமா கட்டினாங்க!"
+  },
+  {
+   "n": 2,
+   "take": "all",
+   "scene": "dig",
+   "text": "ஏன்னு புரிய, நாமளே ஒரு கிணறு தோண்டி பாக்கலாம்!"
+  },
+  {
+   "n": 3,
+   "take": "all",
+   "scene": "dig",
+   "text": "கீழடி வைகை ஆத்து பக்கம். அதனால மண்ணு முழுக்க மணல்!",
+   "sfx": [
+    [
+     "wind",
+     0.1
+    ]
+   ]
+  },
+  {
+   "n": 4,
+   "take": "all",
+   "scene": "dig",
+   "text": "ஒரு குழி தோண்டுவோம். ஆழமா... இன்னும் ஆழமா..."
+  },
+  {
+   "n": 5,
+   "take": "all",
+   "scene": "dig",
+   "text": "அய்யோ! பக்கத்து மணல் சரிஞ்சு, குழி திரும்ப மூடிக்குச்சு!",
+   "sfx": [
+    [
+     "rumble",
+     0.15
+    ]
+   ]
+  },
+  {
+   "n": 6,
+   "take": "all",
+   "scene": "ring",
+   "text": "அப்போ கீழடி மக்கள் என்ன பண்ணாங்க? சூளையில சுட்ட மண் வளையம்!"
+  },
+  {
+   "n": 7,
+   "take": "all",
+   "scene": "ring",
+   "text": "ஒரு வளையம் 77 cm அகலம், 44 cm உயரம்.",
+   "say": "ஒரு வளையம் எழுபத்தேழு சென்டிமீட்டர் அகலம், நாப்பத்தி நாலு சென்டிமீட்டர் உயரம்."
+  },
+  {
+   "n": 8,
+   "take": "all",
+   "scene": "sink",
+   "text": "முதல் வளையத்த குழியில வெச்சு, உள்ள மணல மட்டும் எடுப்போம்."
+  },
+  {
+   "n": 9,
+   "take": "all",
+   "scene": "sink",
+   "text": "எடுக்க எடுக்க, வளையம் தானா கீழ இறங்கும். மேல இன்னொரு வளையம்!",
+   "sfx": [
+    [
+     "grind",
+     0.3
+    ]
+   ]
+  },
+  {
+   "n": 10,
+   "take": "all",
+   "scene": "sink",
+   "text": "இப்படித்தான் இறக்கியிருக்கலாம்னு சொல்றாங்க."
+  },
+  {
+   "n": 11,
+   "take": "all",
+   "scene": "sink",
+   "text": "வெளிய மணல் தள்ளினாலும், வளையம் தாங்கிக்கும். குழி மூடாது!"
+  },
+  {
+   "n": 12,
+   "take": "all",
+   "scene": "sink",
+   "text": "வளையம் ஒன்னுக்குள்ள ஒன்னு பூட்டிக்கும். இடுக்குல மணல் கசியாது!"
+  },
+  {
+   "n": 13,
+   "take": "all",
+   "scene": "sink",
+   "text": "கீழ இருந்து ஊத்து தண்ணி மட்டும் உள்ள வந்து சேரும்!",
+   "sfx": [
+    [
+     "splash",
+     0.45
+    ]
+   ]
+  },
+  {
+   "n": 14,
+   "take": "all",
+   "scene": "map",
+   "text": "இது கீழடி. மதுரை பக்கத்துல, சிவகங்கை மாவட்டத்துல இருக்கு."
+  },
+  {
+   "n": 15,
+   "take": "all",
+   "scene": "site",
+   "text": "இங்க தோண்டுனப்போ செங்கல் கட்டடம், வாய்க்கால், தமிழி எழுத்து பானை கிடைச்சுது!"
+  },
+  {
+   "n": 16,
+   "take": "all",
+   "scene": "site",
+   "text": "இது தண்ணி சேமிக்கன்னு சொல்றாங்க. சிலது கழிவு நீர் குழியா இருந்திருக்கலாம்."
+  },
+  {
+   "n": 17,
+   "take": "all",
+   "scene": "name",
+   "text": "2,000 வருஷத்துக்கும் மேல பழசு! இதுக்கு பேரு, உறைகிணறு!",
+   "say": "ரெண்டாயிரம் வருஷத்துக்கும் மேல பழசு! இதுக்கு பேரு, உறைகிணறு!",
+   "sfx": [
+    [
+     "chime",
+     0.62
+    ]
+   ]
+  },
+  {
+   "n": 18,
+   "take": "all",
+   "same": 1,
+   "scene": "outro",
+   "text": "இதுக்குத்தான் கீழடியில கிணத்த வளையம் வளையமா கட்டினாங்க!"
+  }
+ ],
+ "music": "calm"
+}

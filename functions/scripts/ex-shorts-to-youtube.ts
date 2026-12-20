@@ -163,7 +163,7 @@ async function main() {
   for (const f of Object.keys(done)) console.log(`already up: ${f} → ${done[f].url} (public ${ist(Date.parse(done[f].publishAt))} IST)`);
   // --thumbs: the videos are up; only (re)set their thumbnails (e.g. after the channel got phone-verified).
   const thumbsOnly = args.includes("--thumbs");
-  if (!parts.length && !thumbsOnly) return console.log("Nothing left to upload.");
+  if (!parts.length && !thumbsOnly && !args.some((a) => /^--(republish|hold|list|delete|about-get|about-set|retitle|comment)=/.test(a))) return console.log("Nothing left to upload.");
 
   // One slot per given time per day, from the first day, skipping ones too close to now.
   const [y, m, d] = firstDay.split("-").map(Number);
@@ -231,6 +231,154 @@ async function main() {
     console.log("recent uploads on the channel:");
     for (const it of recent.items ?? []) console.log(`  ${it.snippet.resourceId.videoId} · ${it.status?.privacyStatus} · ${it.snippet.title}`);
   }
+  // --republish=<videoId>: that upload (already Private + scheduled) gets the given first day + first time as
+  // its publish time, with no 30-minute rule (YouTube only needs it in the future).
+  // --list=<out.json>: read-only, every upload of the channel with privacy, publish time, views, length.
+  const listOut = args.find((a) => a.startsWith("--list="))?.slice(7);
+  if (listOut && uploads) {
+    const ids: string[] = [];
+    let page = "";
+    do {
+      const r = await gcp(yt, `https://www.googleapis.com/youtube/v3/playlistItems?part=contentDetails&maxResults=50&playlistId=${uploads}${page ? `&pageToken=${page}` : ""}`);
+      for (const it of r.items ?? []) ids.push(it.contentDetails.videoId);
+      page = r.nextPageToken ?? "";
+    } while (page);
+    const rows: any[] = [];
+    for (let i = 0; i < ids.length; i += 50) {
+      const r = await gcp(yt, `https://www.googleapis.com/youtube/v3/videos?part=snippet,status,statistics,contentDetails&id=${ids.slice(i, i + 50).join(",")}`);
+      for (const v of r.items ?? []) rows.push({ id: v.id, title: v.snippet.title, privacy: v.status.privacyStatus, publishAt: v.status.publishAt ?? null, published: v.snippet.publishedAt, views: Number(v.statistics.viewCount ?? 0), duration: v.contentDetails.duration });
+    }
+    writeFileSync(listOut, JSON.stringify(rows, null, 2));
+    return console.log(`${rows.length} videos → ${listOut}`);
+  }
+  // --comment=<videoId> --text=<utf8 file>: posts one top-level comment as the channel (pinning has no API:
+  // pin it in Studio / the app).
+  const commentOn = args.find((a) => a.startsWith("--comment="))?.slice(10);
+  if (commentOn) {
+    const textFile = args.find((a) => a.startsWith("--text="))?.slice(7);
+    if (!textFile) throw new Error("--comment needs --text=<file>");
+    const textOriginal = readFileSync(textFile, "utf8").trim();
+    const r = await fetch("https://www.googleapis.com/youtube/v3/commentThreads?part=snippet", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${yt}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ snippet: { videoId: commentOn, topLevelComment: { snippet: { textOriginal } } } }),
+    });
+    const j = (await r.json()) as any;
+    if (!r.ok) throw new Error(`comment failed ${r.status}: ${JSON.stringify(j.error ?? j).slice(0, 300)}`);
+    return console.log(`comment posted on ${commentOn}: ${j.id} → https://youtube.com/shorts/${commentOn} (pin it in Studio)`);
+  }
+  // --about-get=<out.json>: read-only, the channel's About text, keywords, country and language.
+  // --about-set=<in.json>: {description?, keywords?} replace those in the channel's About (the rest is kept).
+  const aboutGet = args.find((a) => a.startsWith("--about-get="))?.slice(12);
+  const aboutSet = args.find((a) => a.startsWith("--about-set="))?.slice(12);
+  if (aboutGet || aboutSet) {
+    const r = await gcp(yt, "https://www.googleapis.com/youtube/v3/channels?part=brandingSettings,snippet&mine=true");
+    const ch = r.items?.[0];
+    if (aboutGet) {
+      writeFileSync(aboutGet, JSON.stringify({ id: ch.id, title: ch.snippet.title, ...ch.brandingSettings.channel }, null, 2));
+      return console.log(`About → ${aboutGet}`);
+    }
+    const want = JSON.parse(readFileSync(aboutSet!, "utf8")) as { description?: string; keywords?: string };
+    if (want.description && want.description.length > 1000) throw new Error(`description is ${want.description.length}/1000`);
+    const channelPart = { ...ch.brandingSettings.channel, ...(want.description ? { description: want.description } : {}), ...(want.keywords ? { keywords: want.keywords } : {}) };
+    const res = await fetch("https://www.googleapis.com/youtube/v3/channels?part=brandingSettings", {
+      method: "PUT",
+      headers: { Authorization: `Bearer ${yt}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ id: ch.id, brandingSettings: { ...ch.brandingSettings, channel: channelPart } }),
+    });
+    if (!res.ok) throw new Error(`About update failed ${res.status}: ${await res.text()}`);
+    const after = (await gcp(yt, "https://www.googleapis.com/youtube/v3/channels?part=brandingSettings&mine=true")).items[0].brandingSettings.channel;
+    return console.log(`About updated.\n--- description ---\n${after.description}\n--- keywords ---\n${after.keywords ?? ""}`);
+  }
+  // --delete=<ids.json>: PERMANENTLY deletes those uploads (a JSON array of ids), one by one, logging each.
+  // Refuses any id found in a Videos/*/youtube.json (the videos we keep). Stops on a quota error: run again.
+  const delFile = args.find((a) => a.startsWith("--delete="))?.slice(9);
+  if (delFile) {
+    const vids = join(CHANNEL_DIR, "Videos");
+    if (!existsSync(vids)) throw new Error(`No ${vids}: can't check which videos to keep`);
+    const protect = new Set<string>();
+    for (const f of readdirSync(vids)) {
+      const j = join(vids, f, "youtube.json");
+      if (existsSync(j)) for (const m of readFileSync(j, "utf8").matchAll(/"videoId":\s*"([^"]+)"/g)) protect.add(m[1]);
+    }
+    const ids = JSON.parse(readFileSync(delFile, "utf8")) as string[];
+    const logFile = `${delFile}.done.json`;
+    const gone: string[] = existsSync(logFile) ? JSON.parse(readFileSync(logFile, "utf8")) : [];
+    for (const id of ids) {
+      if (gone.includes(id)) continue;
+      if (protect.has(id)) { console.log(`SKIP (kept video): ${id}`); continue; }
+      const res = await fetch(`https://www.googleapis.com/youtube/v3/videos?id=${id}`, { method: "DELETE", headers: { Authorization: `Bearer ${yt}` } });
+      if (res.status === 204 || res.status === 404) {
+        gone.push(id);
+        writeFileSync(logFile, JSON.stringify(gone, null, 2));
+        console.log(`deleted ${id}${res.status === 404 ? " (was already gone)" : ""}`);
+      } else {
+        const body = await res.text();
+        console.log(`STOPPED at ${id}: ${res.status} ${body.slice(0, 200)}`);
+        break;
+      }
+    }
+    return console.log(`${gone.length}/${ids.length} deleted`);
+  }
+  // --hold=<videoId>: take that upload's publish time away; it stays Private (not deleted) until scheduled again.
+  const hold = args.find((a) => a.startsWith("--hold="))?.slice(7);
+  if (hold) {
+    const res = await fetch("https://www.googleapis.com/youtube/v3/videos?part=status", {
+      method: "PUT",
+      headers: { Authorization: `Bearer ${yt}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ id: hold, status: { privacyStatus: "private", selfDeclaredMadeForKids: false, containsSyntheticMedia: false, embeddable: true } }),
+    });
+    if (!res.ok) throw new Error(`hold ${hold}: ${res.status} ${(await res.text()).slice(0, 300)}`);
+    const got = await gcp(yt, `https://www.googleapis.com/youtube/v3/videos?part=status&id=${hold}`);
+    for (const up of Object.values(done)) if (up.videoId === hold) (up as any).held = true;
+    writeFileSync(doneFile, JSON.stringify(done, null, 2));
+    return console.log(`${hold}: now ${got.items?.[0]?.status?.privacyStatus}, publishAt ${got.items?.[0]?.status?.publishAt ?? "none"}`);
+  }
+  // --retitle=<map.json>: {"<videoId>": "<new title>"} — changes only the title (description, tags, category kept),
+  // reads it back, and updates the title in whichever Videos/*/youtube.json tracks that id.
+  const retitleFile = args.find((a) => a.startsWith("--retitle="))?.slice(10);
+  if (retitleFile) {
+    const want = JSON.parse(readFileSync(retitleFile, "utf8")) as Record<string, string>;
+    const vids = join(CHANNEL_DIR, "Videos");
+    for (const [id, title] of Object.entries(want)) {
+      if (title.length > 100 || /[<>]/.test(title)) { console.log(`SKIP ${id}: title ${title.length}/100 or has < >`); continue; }
+      const cur = (await gcp(yt, `https://www.googleapis.com/youtube/v3/videos?part=snippet&id=${id}`)).items?.[0]?.snippet;
+      if (!cur) { console.log(`SKIP ${id}: not found`); continue; }
+      const snippet: any = { title, description: cur.description, categoryId: cur.categoryId, tags: cur.tags ?? [] };
+      if (cur.defaultLanguage) snippet.defaultLanguage = cur.defaultLanguage;
+      const res = await fetch("https://www.googleapis.com/youtube/v3/videos?part=snippet", {
+        method: "PUT",
+        headers: { Authorization: `Bearer ${yt}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ id, snippet }),
+      });
+      if (!res.ok) { console.log(`STOPPED at ${id}: ${res.status} ${(await res.text()).slice(0, 300)}`); break; }
+      const after = (await gcp(yt, `https://www.googleapis.com/youtube/v3/videos?part=snippet&id=${id}`)).items?.[0]?.snippet;
+      for (const f of existsSync(vids) ? readdirSync(vids) : []) {
+        const j = join(vids, f, "youtube.json");
+        if (!existsSync(j)) continue;
+        const map = JSON.parse(readFileSync(j, "utf8"));
+        let hit = false;
+        for (const up of Object.values(map) as any[]) if (up.videoId === id) { up.oldTitle ??= up.title; up.title = after.title; hit = true; }
+        if (hit) writeFileSync(j, JSON.stringify(map, null, 2));
+      }
+      console.log(`${id}: "${cur.title}" → "${after.title}" (desc ${after.description === cur.description ? "same" : "CHANGED"}, tags ${(after.tags ?? []).length})`);
+    }
+    return;
+  }
+  const republish = args.find((a) => a.startsWith("--republish="))?.slice(12);
+  if (republish) {
+    const [hh, mm] = times[0].split(":").map(Number);
+    const at = Date.UTC(y, m - 1, d, hh, mm) - IST_OFFSET_MS;
+    const res = await fetch("https://www.googleapis.com/youtube/v3/videos?part=status", {
+      method: "PUT",
+      headers: { Authorization: `Bearer ${yt}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ id: republish, status: { privacyStatus: "private", publishAt: new Date(at).toISOString(), selfDeclaredMadeForKids: false, containsSyntheticMedia: false, embeddable: true } }),
+    });
+    if (!res.ok) throw new Error(`republish ${republish}: ${res.status} ${(await res.text()).slice(0, 300)}`);
+    for (const up of Object.values(done)) if (up.videoId === republish) up.publishAt = new Date(at).toISOString();
+    writeFileSync(doneFile, JSON.stringify(done, null, 2));
+    return console.log(`${republish}: now scheduled Public ${ist(at)} IST`);
+  }
   if (thumbsOnly) {
     for (const [mp4, up] of Object.entries(done)) console.log(`${mp4} → ${up.videoId}: ${await setThumb(yt, dir, up.videoId)}`);
     return;
@@ -247,7 +395,7 @@ async function main() {
       videoId = await upload(yt, join(dir, p.mp4), p, slots[i]);
     } catch (error: any) {
       if (error.quota) {
-        console.log(`STOPPED: YouTube's daily upload quota/limit reached. ${parts.length - i} left — run again tomorrow with new dates.`);
+        console.log(`STOPPED: YouTube's daily upload quota/limit reached. ${parts.length - i} left — run again tomorrow with new dates.\n  ${error.message}`);
         return;
       }
       throw error;

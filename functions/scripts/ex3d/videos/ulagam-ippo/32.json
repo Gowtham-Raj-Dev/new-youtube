@@ -1,5 +1,20 @@
 {
  "title": "இந்த கல் சக்கரம் நேரம் சொல்லுமா? ⏰ Konark Sun Temple Wheel Secret",
+ "hookQ": {
+  "lines": [
+   {
+    "text": "இந்த <em>சக்கரம்</em>",
+    "kind": "ink",
+    "size": 108
+   },
+   {
+    "text": "நேரம் <em>சொல்லுமா?</em>",
+    "kind": "banner",
+    "size": 92
+   }
+  ],
+  "until": 2.6
+ },
  "folder": "Konark Sun Wheel",
  "look": "decrypted-things",
  "flow": true,

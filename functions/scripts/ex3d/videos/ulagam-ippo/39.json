@@ -1,0 +1,187 @@
+{
+ "title": "ஏரிக்கு அடியில ஒரு கல் குமிழ்! 😳 1,200 வருஷ குமிழித் தூம்பு ரகசியம் | பழந்தமிழர் நீர் மேலாண்மை",
+ "hookQ": {
+  "lines": [
+   {
+    "text": "ஏரிக்கு அடியில",
+    "kind": "ink",
+    "size": 92
+   },
+   {
+    "text": "ஏன் இந்த <em>கல் குமிழ்?</em>",
+    "kind": "banner",
+    "size": 96
+   }
+  ],
+  "until": 2.6
+ },
+ "folder": "Kumizhi Tank Sluice",
+ "look": "decrypted-things",
+ "flow": true,
+ "sources": [
+  "https://ta.wikipedia.org/wiki/%E0%AE%95%E0%AF%81%E0%AE%AE%E0%AE%BF%E0%AE%B4%E0%AE%BF%E0%AE%A4%E0%AF%8D_%E0%AE%A4%E0%AF%82%E0%AE%AE%E0%AF%8D%E0%AE%AA%E0%AF%81_%E0%AE%AE%E0%AE%A4%E0%AE%95%E0%AF%81",
+  "https://www.brainkart.in/article/Questions-and-Answers_11616/",
+  "https://cbsetamil.com/ncert-class-9-tamil-solution-lesson-2-1/",
+  "https://temple.dinamalar.com/margazhi/detail.php?id=124721",
+  "https://kadhaisolgiren.com/2021/09/07/%E0%AE%95%E0%AF%81%E0%AE%AE%E0%AE%BF%E0%AE%B4%E0%AE%BF%E0%AE%A4%E0%AF%8D-%E0%AE%A4%E0%AF%82%E0%AE%AE%E0%AF%8D%E0%AE%AA%E0%AF%81/",
+  "https://veludharan.blogspot.com/2025/01/pandya-period-kumizhi-thoombu-with.html",
+  "https://www.etvbharat.com/en/state/13th-century-pandya-era-sluice-inscription-found-in-tamil-nadus-maruthur-enn26121008217",
+  "https://ngmtamil.in/kalanjiyam-tamil/index.php/kalanjiyam/article/view/260",
+  "https://kyoto-seas.org/wp-content/uploads/2011/11/490104.pdf"
+ ],
+ "lines": [
+  {
+   "n": 1,
+   "take": "all",
+   "scene": "hook",
+   "text": "இதுக்குத்தான் நம்ம ஊரு ஏரிக்குள்ள, குமிழித் தூம்பு வச்சாங்க!",
+   "sfx": [
+    [
+     "splash",
+     0.15
+    ]
+   ]
+  },
+  {
+   "n": 2,
+   "take": "all",
+   "scene": "build",
+   "text": "வயலுக்கு எப்படி தண்ணி விடுறது? நாமளே ஒரு ஏரி கட்டி பாக்கலாம்."
+  },
+  {
+   "n": 3,
+   "take": "all",
+   "scene": "build",
+   "text": "மண்ணால பெரிய கரை கட்டுவோம். மழை பெஞ்சா, ஏரி நிறைஞ்சிடும்.",
+   "sfx": [
+    [
+     "splash",
+     0.6
+    ]
+   ]
+  },
+  {
+   "n": 4,
+   "take": "all",
+   "scene": "cut",
+   "text": "வயலுக்கு தண்ணி வேணும். ஈஸியா, கரையை மேல வெட்டி விட்டா?"
+  },
+  {
+   "n": 5,
+   "take": "all",
+   "scene": "cut",
+   "text": "தண்ணி வேகமா ஓடி, கரையையே அரிச்சு உடைச்சிடும்!",
+   "sfx": [
+    [
+     "rumble",
+     0.35
+    ]
+   ]
+  },
+  {
+   "n": 6,
+   "take": "all",
+   "scene": "silt",
+   "text": "இன்னொரு பிரச்சனை. மழைத் தண்ணி கூட, மண்ணும் சேந்து வரும்."
+  },
+  {
+   "n": 7,
+   "take": "all",
+   "scene": "silt",
+   "text": "அந்த வண்டல் அடியில தங்கி, வருஷா வருஷம் ஏரி மேடாகிடும்!"
+  },
+  {
+   "n": 8,
+   "take": "all",
+   "scene": "fix",
+   "text": "அதனால முன்னோர்கள், ஏரிக்குள்ள தரையில ஒரு கல் பெட்டி கட்டினாங்க.",
+   "sfx": [
+    [
+     "grind",
+     0.35
+    ]
+   ]
+  },
+  {
+   "n": 9,
+   "take": "all",
+   "scene": "fix",
+   "text": "மேல ஒரு ஓட்டை, அதை மூட குமிழ் மாதிரி கல்லு. கீழ சின்ன ஓட்டைங்க."
+  },
+  {
+   "n": 10,
+   "take": "all",
+   "scene": "fix",
+   "text": "அடியில ஒரு சுரங்கக் குழாய், கரைக்கு கீழ நேரா வயலுக்கு போகும்."
+  },
+  {
+   "n": 11,
+   "take": "all",
+   "scene": "lift",
+   "text": "தண்ணி வேணும்னா, ஒருத்தர் நீந்தி போய், அந்த குமிழ் கல்லை மேல தூக்குவாரு.",
+   "sfx": [
+    [
+     "grind",
+     0.6
+    ]
+   ]
+  },
+  {
+   "n": 12,
+   "take": "all",
+   "scene": "flow",
+   "text": "தண்ணி சுழண்டு உள்ள போகும். கீழ ஓட்டை வழியா, அடி சேறையும் இழுத்துட்டு போகும்!",
+   "sfx": [
+    [
+     "splash",
+     0.15
+    ]
+   ]
+  },
+  {
+   "n": 13,
+   "take": "all",
+   "scene": "flow",
+   "text": "அந்த வண்டல் வயலுக்கு உரமாகும், ஏரியும் தூர்ந்து போகாதுன்னு சொல்றாங்க."
+  },
+  {
+   "n": 14,
+   "take": "all",
+   "scene": "keeper",
+   "text": "ஊரோட நீர்க்கட்டி தான், எல்லா வயலுக்கும் தண்ணி பிரிச்சு விடுவாரு."
+  },
+  {
+   "n": 15,
+   "take": "all",
+   "scene": "history",
+   "text": "1,200 வருஷ பழைய பாண்டியர் கல்வெட்டுலயே இது இருக்கு. சோழர் ஏரிகள்லயும் உண்டு.",
+   "say": "ஆயிரத்தி இருநூறு வருஷ பழைய பாண்டியர் கல்வெட்டுலயே இது இருக்கு. சோழர் ஏரிகள்லயும் உண்டு."
+  },
+  {
+   "n": 16,
+   "take": "all",
+   "scene": "name",
+   "text": "குமிழ் கல்லு, தூம்பு குழாய். இதுக்கு பேரு, குமிழித் தூம்பு!",
+   "sfx": [
+    [
+     "chime",
+     0.62
+    ]
+   ]
+  },
+  {
+   "n": 17,
+   "take": "all",
+   "same": 1,
+   "scene": "outro",
+   "text": "இதுக்குத்தான் நம்ம ஊரு ஏரிக்குள்ள, குமிழித் தூம்பு வச்சாங்க!",
+   "sfx": [
+    [
+     "splash",
+     0.15
+    ]
+   ]
+  }
+ ],
+ "music": "calm"
+}

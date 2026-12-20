@@ -1,0 +1,45 @@
+{
+ "title": "கால்ல கல்லோட கடல்ல ஏன் குதிச்சாங்க? 🌊 கொற்கை முத்துக் குளிப்பு ரகசியம் | Pearl Divers",
+ "hookQ": {
+  "lines": [
+   { "text": "கால்ல கல்லோட", "kind": "ink", "size": 96 },
+   { "text": "கடல்ல <em>ஏன்</em> குதிக்கிறாரு?", "kind": "banner", "size": 92 }
+  ],
+  "until": 2.6
+ },
+ "folder": "Pearl Divers Stone",
+ "look": "decrypted-things",
+ "flow": true,
+ "sources": [
+  "https://en.wikipedia.org/wiki/Korkai",
+  "https://en.wikipedia.org/wiki/Early_Pandyas",
+  "https://www.livehistoryindia.com/story/places/korkai-indias-pearl-port",
+  "https://sourcebooks.fordham.edu/ancient/periplus.asp",
+  "https://core.ac.uk/download/33017638.pdf",
+  "https://groundviews.org/2023/01/18/the-extinct-art-of-diving-for-pearls",
+  "https://www.himalmag.com/the-paars-of-mannar/",
+  "https://karipearls.com/gulf-of-mannar-pearl-fisheries.html",
+  "https://www.gia.edu/pearl/gem-overview",
+  "https://instruct.uwo.ca/earth-sci/089g/Pearls.pdf"
+ ],
+ "lines": [
+  { "n": 1, "take": "all", "scene": "hook", "text": "இதுக்குத்தான் முத்துக் குளிக்கிறவங்க, கனமான கல்லோட கடல்ல குதிச்சாங்க!", "sfx": [["splash", 0.72]] },
+  { "n": 2, "take": "all", "scene": "sea", "text": "இது மன்னார் வளைகுடா. பழைய காலத்துல, பாண்டியர்களோட கொற்கை துறைமுகம் இங்க தான்!", "sfx": [["wind", 0.05]] },
+  { "n": 3, "take": "all", "scene": "beds", "text": "இந்த கடலுக்கு அடியில, முத்துச் சிப்பிங்க கூட்டம் கூட்டமா இருக்கும்." },
+  { "n": 4, "take": "all", "scene": "depth", "text": "ஆனா அது 10 மீட்டருக்கும் மேல ஆழம். ஒரு மூணு மாடி கட்டடம் அளவு!", "say": "ஆனா அது பத்து மீட்டருக்கும் மேல ஆழம். ஒரு மூணு மாடி கட்டடம் அளவு!" },
+  { "n": 5, "take": "all", "scene": "depth", "text": "நீந்தி கீழ போனா, அங்க போறதுக்குள்ளயே மூச்சு பாதி தீர்ந்துடும்!" },
+  { "n": 6, "take": "all", "scene": "stone", "text": "அதனால தான் இந்த கருங்கல்! 8 முதல் 10 கிலோ இருக்கும்னு சொல்றாங்க.", "say": "அதனால தான் இந்த கருங்கல்! எட்டு முதல் பத்து கிலோ இருக்கும்னு சொல்றாங்க.", "sfx": [["thud", 0.2]] },
+  { "n": 7, "take": "all", "scene": "stone", "text": "கல்லுல ஓட்டை போட்டு, தென்னை நார் கயிறு கட்டுவாங்க." },
+  { "n": 8, "take": "all", "scene": "drop", "text": "முத்துக் குளிப்பவர் கல்லு மேல கால வெச்சு, விரலால மூக்க அடைச்சுக்குவாரு." },
+  { "n": 9, "take": "all", "scene": "drop", "text": "கல்லு அவர பத்து விநாடிக்குள்ள, நேரா கீழ இழுத்துட்டு போயிடும்!", "sfx": [["splash", 0.08]] },
+  { "n": 10, "take": "all", "scene": "drop", "text": "அடியில கல்ல விட்டுடுவாரு. படகுல இருக்கிறவர் கல்ல மேல இழுத்துடுவாரு." },
+  { "n": 11, "take": "all", "scene": "collect", "text": "இப்போ சுமார் ஒரு நிமிஷம், சிப்பிய பொறுக்கி கூடையில போடுவாரு." },
+  { "n": 12, "take": "all", "scene": "up", "text": "முடிஞ்சதும் கயிற ஆட்டுவாரு. மேல இருக்கிறவங்க அவரையும் கூடையையும் இழுப்பாங்க!", "sfx": [["splash", 0.88]] },
+  { "n": 13, "take": "all", "scene": "pearl", "text": "சிப்பிக்குள்ள ஒரு குட்டி ஒட்டுண்ணி புகுந்தா, சிப்பி அத பளபளப்பா மூடிடும்." },
+  { "n": 14, "take": "all", "scene": "pearl", "text": "அடுக்கு மேல அடுக்கு... அது தான் முத்து!" },
+  { "n": 15, "take": "all", "scene": "name", "text": "கிரேக்க பயண நூல்லயே, கொற்கை முத்து பத்தி எழுதியிருக்கு!" },
+  { "n": 16, "take": "all", "scene": "name", "text": "இதுக்கு பேரு, முத்துக் குளித்தல்!", "sfx": [["chime", 0.45]] },
+  { "n": 17, "take": "all", "same": 1, "scene": "outro", "text": "இதுக்குத்தான் முத்துக் குளிக்கிறவங்க, கனமான கல்லோட கடல்ல குதிச்சாங்க!" }
+ ],
+ "music": "calm"
+}

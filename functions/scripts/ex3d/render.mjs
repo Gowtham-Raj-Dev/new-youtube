@@ -125,7 +125,7 @@ const server = http.createServer((req, res) => {
     res.end(
       JSON.stringify({
         no: ctx.V.no,
-        tl: { ...ctx.tl, theme: lookOf(CH, ctx.V.script).theme, thumb: ctx.V.script?.thumb ?? null, host: !!HOST, thumbImage: !!ctx.thumb, watermark: CH.watermark ?? null, scenes: `/video.js${v}`, thumbUrl: `/thumbnail${v}` },
+        tl: { ...ctx.tl, theme: lookOf(CH, ctx.V.script).theme, thumb: ctx.V.script?.thumb ?? null, hookQ: ctx.V.script?.hookQ ?? null, host: !!HOST, thumbImage: !!ctx.thumb, watermark: CH.watermark ?? null, scenes: `/video.js${v}`, thumbUrl: `/thumbnail${v}` },
         audio: { voice: `/voice.wav${v}`, music: `/music.wav${v}`, sfx: `/sfx.wav${v}` },
         title: `${CH.name} · ${ctx.V.slug}`,
         script: ctx.V.script,
@@ -197,7 +197,7 @@ const gpu = await page.evaluate(() => {
   return ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : "?";
 });
 console.log(`${CH.name} · ${slug}: ${tl.duration} s · ${Math.round(1080 * SCALE)}×${Math.round(1920 * SCALE)} · WebGL: ${gpu}`);
-const plan = await page.evaluate((t) => window.__setup(t), { ...tl, theme: lookOf(CH, VID.script).theme, thumb: VID.script?.thumb ?? null, host: !!HOST, thumbImage: !!THUMB_IMG, watermark: CH.watermark ?? null, scenes: "/video.js" });
+const plan = await page.evaluate((t) => window.__setup(t), { ...tl, theme: lookOf(CH, VID.script).theme, thumb: VID.script?.thumb ?? null, hookQ: VID.script?.hookQ ?? null, host: !!HOST, thumbImage: !!THUMB_IMG, watermark: CH.watermark ?? null, scenes: "/video.js" });
 console.log(plan.join("\n"));
 
 const timing = { draw: 0, shot: 0, n: 0 };

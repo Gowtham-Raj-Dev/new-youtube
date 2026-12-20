@@ -1,5 +1,20 @@
 {
  "title": "3,500 படிக்கட்டு கிணறு! 😳 Chand Baori Stepwell ரகசியம்",
+ "hookQ": {
+  "lines": [
+   {
+    "text": "3,500 <em>படிக்கட்டு</em>",
+    "kind": "ink",
+    "size": 120
+   },
+   {
+    "text": "ஏன் இந்த <em>கிணறு?</em>",
+    "kind": "banner",
+    "size": 100
+   }
+  ],
+  "until": 2.6
+ },
  "folder": "Stepwell Chand Baori",
  "look": "decrypted-things",
  "flow": true,

@@ -1,0 +1,45 @@
+{
+ "title": "சிலையை ஏன் நெருப்புல போட்டு அழிக்கிறாங்க? 🔥 சுவாமிமலை வெண்கலச் சிலை ரகசியம் | Lost Wax",
+ "hookQ": {
+  "lines": [
+   { "text": "மெழுகு சிலையை ஏன்", "kind": "ink", "size": 92 },
+   { "text": "<em>நெருப்புல</em> போடுறாங்க?", "kind": "banner", "size": 100 }
+  ],
+  "until": 2.6
+ },
+ "folder": "Swamimalai Lost Wax",
+ "look": "decrypted-things",
+ "flow": true,
+ "music": "calm",
+ "sources": [
+  "https://en.wikipedia.org/wiki/Swamimalai_Bronze_Icons",
+  "https://www.esamskriti.com/essays/textfile/15_5122_6227.txt",
+  "https://www.thenationalnews.com/arts-culture/art-design/2023/09/23/chola-bronze-casting-india",
+  "https://www.sahapedia.org/casting-divine-making-chola-style-bronzes-pondicherry",
+  "https://www.tamilnadutourism.tn.gov.in/experiences/bronze-idols-statues",
+  "https://sahasa.in/2021/01/20/swamimalai-bronze-icons-of-tamil-nadu",
+  "https://en.wikipedia.org/wiki/Chola_art"
+ ],
+ "lines": [
+  { "n": 1, "take": "all", "scene": "hook", "text": "இதுக்குத்தான் சுவாமிமலையில, மெழுகு சிலைய மண்ணால மூடி நெருப்புல போடுறாங்க!", "sfx": [["wind", 0.02]] },
+  { "n": 2, "take": "all", "scene": "wax", "text": "ஏன்னு புரிய, நாமளே ஒரு சிலை செஞ்சு பாக்கலாம்!" },
+  { "n": 3, "take": "all", "scene": "wax", "text": "தேன் மெழுகு, குங்கிலியம், கொஞ்சம் எண்ணெய். உருக்கி கலப்போம்." },
+  { "n": 4, "take": "all", "scene": "wax", "text": "இந்த மெழுகுல, முழு சிலையையும் அழகா செதுக்குவோம்!" },
+  { "n": 5, "take": "all", "scene": "wax", "text": "கீழ ஒரு மெழுகு குழாய். இது ரொம்ப முக்கியம்!" },
+  { "n": 6, "take": "all", "scene": "clay", "text": "காவிரி வண்டல் மண் தான் பெஸ்ட்னு சொல்றாங்க. அத மெல்லிசா பூசுவோம்." },
+  { "n": 7, "take": "all", "scene": "clay", "text": "காய விட்டு, இன்னும் மண் அடுக்கு. கம்பியும் கட்டுவோம்." },
+  { "n": 8, "take": "all", "scene": "clay", "text": "இப்போ சிலையே தெரியல. வெறும் மண் உருண்டை!" },
+  { "n": 9, "take": "all", "scene": "fire", "text": "இத நெருப்புல சுடுவோம். உள்ள பாருங்க!", "sfx": [["thud", 0.12]] },
+  { "n": 10, "take": "all", "scene": "fire", "text": "மெழுகு உருகி, குழாய் வழியா வெளிய ஓடிடும்!" },
+  { "n": 11, "take": "all", "scene": "fire", "text": "மண்ணுக்குள்ள இப்போ, சிலை வடிவத்துல ஒரு காலி இடம்!", "sfx": [["rise", 0.1]] },
+  { "n": 12, "take": "all", "scene": "pour", "text": "செம்பு, துத்தநாகம், ஈயம். ஆயிரம் டிகிரிக்கு மேல உருக்குவோம்.", "sfx": [["clang", 0.15]] },
+  { "n": 13, "take": "all", "scene": "pour", "text": "குழாய் வழியா ஊத்தினா, காலி இடம் முழுக்க நிரம்பும்!" },
+  { "n": 14, "take": "all", "scene": "reveal", "text": "ஆறினதும், மண் அச்ச உடைச்சிடுவோம்!", "sfx": [["thud", 0.45]] },
+  { "n": 15, "take": "all", "scene": "reveal", "text": "உள்ள இருந்து, உலோக சிலை வெளிய வருது!", "sfx": [["chime", 0.35]] },
+  { "n": 16, "take": "all", "scene": "reveal", "text": "உளியால செதுக்கி, பளபளன்னு தேய்ப்பாங்க.", "sfx": [["clang", 0.2]] },
+  { "n": 17, "take": "all", "scene": "end", "text": "அச்சு உடைஞ்சுடும். அதனால ஒவ்வொரு சிலையும் ஒன்னே ஒன்னு தான்!" },
+  { "n": 18, "take": "all", "scene": "end", "text": "ஆயிரம் வருஷ சோழர் வெண்கல சிலைகளும் இப்படித்தான் செஞ்சாங்க!" },
+  { "n": 19, "take": "all", "scene": "end", "text": "இதுக்கு பேரு Lost Wax Casting! மெழுகு தொலைஞ்சு போற வார்ப்பு!", "say": "இதுக்கு பேரு லாஸ்ட் வாக்ஸ் காஸ்டிங்! மெழுகு தொலைஞ்சு போற வார்ப்பு!", "sfx": [["chime", 0.3]] },
+  { "n": 20, "take": "all", "same": 1, "scene": "outro", "text": "இதுக்குத்தான் சுவாமிமலையில, மெழுகு சிலைய மண்ணால மூடி நெருப்புல போடுறாங்க!" }
+ ]
+}

@@ -1,0 +1,186 @@
+{
+ "title": "ஒரு ஊருக்கு ஏன் ரெண்டு குளம்? 😳 ஊருணி vs குளம் ரகசியம் | பழந்தமிழர் அறிவு",
+ "hookQ": {
+  "lines": [
+   {
+    "text": "ஒரு ஊருக்கு",
+    "kind": "ink",
+    "size": 92
+   },
+   {
+    "text": "ஏன் <em>ரெண்டு</em> குளம்?",
+    "kind": "banner",
+    "size": 100
+   }
+  ],
+  "until": 2.6
+ },
+ "folder": "Ooruni And Kulam",
+ "look": "decrypted-things",
+ "flow": true,
+ "sources": [
+  "https://dlc.dlib.indiana.edu/dlc/items/33e9273e-e0c4-46ba-862f-52446d7df339",
+  "https://www.dhan.org/document/waterwatch/Water-Watch-Magazine-April-2019.pdf",
+  "https://www.downtoearth.org.in/environment/tamil-nadu-readies-pond-plan-3601",
+  "https://www.indiawaterportal.org/questions/traditional-drinking-water-ponds-types-distribution-use-and-misuse-ooranies-run",
+  "https://agaram-thirukkural.blogspot.com/2009/04/0215.html",
+  "https://ta.wikisource.org/wiki/%E0%AE%AA%E0%AE%95%E0%AF%8D%E0%AE%95%E0%AE%AE%E0%AF%8D:%E0%AE%AA%E0%AE%BE%E0%AE%B5%E0%AE%BE%E0%AE%A3%E0%AE%B0%E0%AF%8D_%E0%AE%A4%E0%AE%AE%E0%AE%BF%E0%AE%B4%E0%AF%8D%E0%AE%95%E0%AF%8D_%E0%AE%95%E0%AE%B3%E0%AE%9E%E0%AF%8D%E0%AE%9A%E0%AE%BF%E0%AE%AF%E0%AE%AE%E0%AF%8D_1.pdf/162",
+  "https://en.wikipedia.org/wiki/Kural",
+  "https://www.who.int/news-room/fact-sheets/detail/drinking-water"
+ ],
+ "lines": [
+  {
+   "n": 1,
+   "take": "all",
+   "scene": "hook",
+   "text": "இதுக்குத்தான் ஊருக்கு ஊருணியும் குளமும் தனித்தனியா வச்சாங்க!",
+   "sfx": [
+    [
+     "splash",
+     0.3
+    ]
+   ]
+  },
+  {
+   "n": 2,
+   "take": "all",
+   "scene": "one",
+   "text": "ஒரு ஊருக்கு ஏன் ரெண்டு குளம்? நாமளே ஒரு ஊரு கட்டி பாக்கலாம்."
+  },
+  {
+   "n": 3,
+   "take": "all",
+   "scene": "one",
+   "text": "மழை தண்ணியை சேர்க்க, ஊருக்கு நடுவுல ஒரு குளம் வெட்டுவோம்.",
+   "sfx": [
+    [
+     "splash",
+     0.6
+    ]
+   ]
+  },
+  {
+   "n": 4,
+   "take": "all",
+   "scene": "one",
+   "text": "குடிக்க, குளிக்க, துணி துவைக்க, மாடு கழுவ... எல்லாமே இந்த ஒரே குளத்துல!",
+   "sfx": [
+    [
+     "splash",
+     0.7
+    ]
+   ]
+  },
+  {
+   "n": 5,
+   "take": "all",
+   "scene": "one",
+   "text": "கொஞ்ச நாள்லயே, தண்ணி கலங்கி அழுக்காயிடுச்சு."
+  },
+  {
+   "n": 6,
+   "take": "all",
+   "scene": "one",
+   "text": "அதையே குடிச்சா? வயிறு வலி, காய்ச்சல்னு ஊரே படுத்துடும்!"
+  },
+  {
+   "n": 7,
+   "take": "all",
+   "scene": "two",
+   "text": "அதனால நம்ம முன்னோர்கள், பக்கத்துலயே இன்னொரு குளம் வெட்டினாங்க.",
+   "sfx": [
+    [
+     "grind",
+     0.25
+    ]
+   ]
+  },
+  {
+   "n": 8,
+   "take": "all",
+   "scene": "two",
+   "text": "இந்த புது குளம், குடிக்கிற தண்ணிக்கு மட்டும் தான்."
+  },
+  {
+   "n": 9,
+   "take": "all",
+   "scene": "two",
+   "text": "இதுல குளிக்கக் கூடாது, துவைக்கக் கூடாது, மாடும் இறங்கக் கூடாது."
+  },
+  {
+   "n": 10,
+   "take": "all",
+   "scene": "two",
+   "text": "மாடுங்க உள்ள வராம, சுத்தி ஒரு வேலியும் போட்டாங்க."
+  },
+  {
+   "n": 11,
+   "take": "all",
+   "scene": "two",
+   "text": "குளிக்க, துவைக்க, மாடு கழுவ எல்லாம், பழைய குளத்துல தான்.",
+   "sfx": [
+    [
+     "splash",
+     0.65
+    ]
+   ]
+  },
+  {
+   "n": 12,
+   "take": "all",
+   "scene": "two",
+   "text": "அழுக்கு அங்கயே நிக்கும். குடிக்கிற தண்ணி சுத்தமா இருக்கும்!"
+  },
+  {
+   "n": 13,
+   "take": "all",
+   "scene": "two",
+   "text": "சில ஊருல, இதுல மண் பானையில மட்டும் தான் தண்ணி எடுக்கணுமாம்!",
+   "sfx": [
+    [
+     "splash",
+     0.55
+    ]
+   ]
+  },
+  {
+   "n": 14,
+   "take": "all",
+   "scene": "kural",
+   "text": "1,500 வருஷத்துக்கு மேல பழைய திருக்குறள்லயே, இந்த குளம் வருது!",
+   "say": "ஆயிரத்தி ஐநூறு வருஷத்துக்கு மேல பழைய திருக்குறள்லயே, இந்த குளம் வருது!"
+  },
+  {
+   "n": 15,
+   "take": "all",
+   "scene": "kural",
+   "text": "அறிவாளியோட செல்வம், நிறைஞ்ச இந்த குளம் மாதிரி, ஊருக்கே உதவும்னு வள்ளுவர் சொல்றாரு."
+  },
+  {
+   "n": 16,
+   "take": "all",
+   "scene": "name",
+   "text": "இன்னைக்கும் ராமநாதபுரம் பக்க கிராமங்கள்ல, இதை பாக்கலாம்."
+  },
+  {
+   "n": 17,
+   "take": "all",
+   "scene": "name",
+   "text": "இதுக்கு பேரு, ஊருணி! ஊரே குடிக்கிற குளம்.",
+   "sfx": [
+    [
+     "chime",
+     0.3
+    ]
+   ]
+  },
+  {
+   "n": 18,
+   "take": "all",
+   "same": 1,
+   "scene": "outro",
+   "text": "இதுக்குத்தான் ஊருக்கு ஊருணியும் குளமும் தனித்தனியா வச்சாங்க!"
+  }
+ ],
+ "music": "calm"
+}

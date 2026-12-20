@@ -1,5 +1,20 @@
 {
  "title": "கல் தூண் தட்டினா பாட்டு பாடுமா? 🎵 Hampi Musical Pillars ரகசியம்",
+ "hookQ": {
+  "lines": [
+   {
+    "text": "கல் தூண் <em>பாடுமா?</em>",
+    "kind": "ink",
+    "size": 124
+   },
+   {
+    "text": "தட்டினா <em>ஸ்வரம்!</em>",
+    "kind": "banner",
+    "size": 100
+   }
+  ],
+  "until": 2.6
+ },
  "folder": "Musical Stone Pillars",
  "look": "decrypted-things",
  "flow": true,

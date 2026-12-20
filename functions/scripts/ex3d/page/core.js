@@ -902,6 +902,20 @@ function compose(t) {
     X.fillText(it.name, 0, 60);
     X.restore();
   }
+  // Hook question (script "hookQ": { lines, until?, y? }, lines as in THUMB.lines): there from the very first
+  // frame, so a viewer with the sound off sees the puzzle at once, then fades out by `until` s (2026-12-19:
+  // the user's reference study found the first frame decides whether a Short gets past ~1k views).
+  const HQ = PLAN.tl.hookQ;
+  if (HQ?.lines) {
+    const until = HQ.until ?? 2.6;
+    const a = 1 - ease(clamp01((t - (until - 0.45)) / 0.45));
+    if (a > 0.003) {
+      X.save();
+      X.globalAlpha = a;
+      drawThumbLines({ center: false, y: HQ.y ?? 300, lines: HQ.lines });
+      X.restore();
+    }
+  }
   // A note in the middle.
   if (ui.note && ui.note.a > 0.003) {
     X.save();

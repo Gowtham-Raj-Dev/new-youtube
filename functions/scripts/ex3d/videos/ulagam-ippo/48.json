@@ -1,0 +1,45 @@
+{
+ "title": "காட்டுக்கு நடுவுல மலை உச்சியில கோயில் எப்படி கட்டினாங்க? 😳 சபரிமலை ரகசியம் | Sabarimala",
+ "hookQ": {
+  "lines": [
+   { "text": "காட்டு மலை உச்சியில", "kind": "ink", "size": 92 },
+   { "text": "கோயில் <em>எப்படி?</em>", "kind": "banner", "size": 104 }
+  ],
+  "until": 2.6
+ },
+ "folder": "Sabarimala How Built",
+ "look": "decrypted-things",
+ "flow": true,
+ "sources": [
+  "https://en.wikipedia.org/wiki/Sabarimala_Temple",
+  "https://en.wikipedia.org/wiki/Sabarimala",
+  "https://www.keralatourism.org/sabarimala/sannidhanam",
+  "https://www.keralatourism.org/sabarimala/history",
+  "https://www.keralatourism.org/sabarimala/prathishta-dinam",
+  "https://keralatourism.org/sabarimala/how-to-reach",
+  "https://thesouthfirst.com/keralam/desecration-in-the-hills-the-unsolved-arson-of-sabarimala-temple/",
+  "https://future.indiankanoon.org/doc/1173520/",
+  "https://www.latestly.com/agency-news/india-news-tractors-used-for-transporting-goods-to-sabarimala-cant-be-used-to-carry-devotees-kerala-hc-3092099.html",
+  "https://en.wikipedia.org/wiki/Architecture_of_Kerala"
+ ],
+ "lines": [
+  { "n": 1, "take": "all", "scene": "hook", "text": "இதுக்குத்தான் சபரிமலை கோயிலுக்கு, கல்லு கல்லா தலையில சுமந்தாங்க!", "sfx": [["wind", 0.02]] },
+  { "n": 2, "take": "all", "scene": "valley", "text": "இது சபரிமலை. கேரளாவுல, புலிங்க வாழுற பெரியார் காட்டுக்குள்ள." },
+  { "n": 3, "take": "all", "scene": "valley", "text": "மலை உச்சி கடல் மட்டத்துல இருந்து 1,260 மீட்டர்! சுத்தி 18 மலைகள்.", "say": "மலை உச்சி கடல் மட்டத்துல இருந்து ஆயிரத்தி இருநூத்தி அறுபது மீட்டர்! சுத்தி பதினெட்டு மலைகள்." },
+  { "n": 4, "take": "all", "scene": "valley", "text": "கீழ பம்பா ஆத்துல இருந்து, நீலிமலை வழியா 5 km காட்டுப்பாதை.", "say": "கீழ பம்பா ஆத்துல இருந்து, நீலிமலை வழியா அஞ்சு கிலோமீட்டர் காட்டுப்பாதை.", "sfx": [["splash", 0.08]] },
+  { "n": 5, "take": "all", "scene": "valley", "text": "ரோடே கிடையாது! அப்போ கல்லும் மரமும் எப்படி மேல போச்சு?" },
+  { "n": 6, "take": "all", "scene": "carry", "text": "ஆளுங்க தலையிலயும் தோள்லயும் சுமந்துதான் ஏத்தினாங்கன்னு சொல்றாங்க." },
+  { "n": 7, "take": "all", "scene": "carry", "text": "இன்னைக்கும் சாமான் எல்லாம் Tractor-ல மெதுவா தான் மேல போகுது.", "say": "இன்னைக்கும் சாமான் எல்லாம் ட்ராக்டர்ல மெதுவா தான் மேல போகுது." },
+  { "n": 8, "take": "all", "scene": "fire", "text": "1950-ல பழைய கோயில் தீயில முழுசா எரிஞ்சு போச்சு. அப்புறம் திரும்ப கட்டினாங்க.", "say": "ஆயிரத்தி தொள்ளாயிரத்தி அம்பதுல பழைய கோயில் தீயில முழுசா எரிஞ்சு போச்சு. அப்புறம் திரும்ப கட்டினாங்க." },
+  { "n": 9, "take": "all", "scene": "base", "text": "முதல்ல, கனமான கருங்கல் அடித்தளம்.", "sfx": [["thud", 0.55]] },
+  { "n": 10, "take": "all", "scene": "base", "text": "முன்னாடி ஏறிப்போக பதினெட்டு படி. இதுதான் பதினெட்டாம் படி!", "sfx": [["chime", 0.66]] },
+  { "n": 11, "take": "all", "scene": "roof", "text": "மேல மரத்துல சாய்வான கூரை. ஏன்? கேரளால மழை ரொம்ப அதிகம்!" },
+  { "n": 12, "take": "all", "scene": "roof", "text": "சாய்வா இருந்தா, மழைத்தண்ணி நிக்காம வழுக்கி ஓடிடும்.", "sfx": [["splash", 0.35]] },
+  { "n": 13, "take": "all", "scene": "metal", "text": "மரக்கூரை மேல செம்பு தகடு. மழையில மரம் கெடாது.", "sfx": [["clang", 0.3]] },
+  { "n": 14, "take": "all", "scene": "metal", "text": "1985-ல, படிக்கு ஐம்பொன் கவசம் போட்டாங்க.", "say": "ஆயிரத்தி தொள்ளாயிரத்தி எம்பத்தஞ்சுல, படிக்கு ஐம்பொன் கவசம் போட்டாங்க.", "sfx": [["clang", 0.45]] },
+  { "n": 15, "take": "all", "scene": "metal", "text": "1998-ல, கூரை மேல தங்க தகடு! அதான் இப்படி மின்னுது!", "say": "ஆயிரத்தி தொள்ளாயிரத்தி தொண்ணூத்தெட்டுல, கூரை மேல தங்க தகடு! அதான் இப்படி மின்னுது!", "sfx": [["chime", 0.55]] },
+  { "n": 16, "take": "all", "scene": "dusk", "text": "சாயங்காலம் விளக்கு ஏத்தும்போது, காட்டுக்கு நடுவுல தங்கமா ஜொலிக்குது!", "sfx": [["ding", 0.15]] },
+  { "n": 17, "take": "all", "same": 1, "scene": "outro", "text": "இதுக்குத்தான் சபரிமலை கோயிலுக்கு, கல்லு கல்லா தலையில சுமந்தாங்க!" }
+ ],
+ "music": "calm"
+}

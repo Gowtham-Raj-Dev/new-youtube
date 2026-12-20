@@ -1,0 +1,162 @@
+{
+ "title": "ஏரிக்கரையில ஏன் பனைமரம்? 😳 மாமரம், தென்னை இல்லாம பனை மட்டும் நட்ட ரகசியம்",
+ "hookQ": {
+  "lines": [
+   {
+    "text": "ஏரிக்கரையில",
+    "kind": "ink",
+    "size": 96
+   },
+   {
+    "text": "ஏன் <em>பனைமரம்?</em>",
+    "kind": "banner",
+    "size": 104
+   }
+  ],
+  "until": 2.6
+ },
+ "folder": "Palmyra On Tank Bunds",
+ "look": "decrypted-things",
+ "flow": true,
+ "sources": [
+  "https://forests.tn.gov.in/pages/view/state_symbols",
+  "https://india.mongabay.com/2019/02/why-tamil-nadu-needs-more-palmyrah-the-state-tree/",
+  "https://indiaenvironmentportal.org.in/news-clippings/sowing-palm-seeds-to-replenish-falling-numbers",
+  "https://www.dtnext.in/news/tamilnadu/tn-govt-launches-drive-to-plant-one-crore-palm-seeds",
+  "https://www.thenewsminute.com/article/why-tamil-nadu-needs-more-palmyrah-state-tree-96826",
+  "https://zenodo.org/record/7536610/files/22.pdf",
+  "https://en.wikipedia.org/wiki/Fibrous_root_system"
+ ],
+ "lines": [
+  {
+   "n": 1,
+   "take": "all",
+   "scene": "hook",
+   "text": "இதுக்குத்தான் ஏரிக்கரையில, வரிசையா பனைமரம் நட்டாங்க!",
+   "sfx": [
+    [
+     "wind",
+     0.05
+    ]
+   ]
+  },
+  {
+   "n": 2,
+   "take": "all",
+   "scene": "why",
+   "text": "மாமரம் இல்ல, தென்னை இல்ல. ஏன் பனை மட்டும்?"
+  },
+  {
+   "n": 3,
+   "take": "all",
+   "scene": "build",
+   "text": "புரிய, நாமளே ஒரு ஏரி கட்டி பாக்கலாம்!"
+  },
+  {
+   "n": 4,
+   "take": "all",
+   "scene": "build",
+   "text": "மண்ணை குவிச்சு ஒரு கரை போட்டா, மழைத்தண்ணி உள்ள நிக்கும்."
+  },
+  {
+   "n": 5,
+   "take": "all",
+   "scene": "breach",
+   "text": "இப்போ பெரிய மழை! ஏரி முழுக்க தண்ணி.",
+   "sfx": [
+    [
+     "splash",
+     0.3
+    ]
+   ]
+  },
+  {
+   "n": 6,
+   "take": "all",
+   "scene": "breach",
+   "text": "தண்ணி கரையை தள்ளுது. மழை, மண்ணை கொஞ்சம் கொஞ்சமா கரைக்குது."
+  },
+  {
+   "n": 7,
+   "take": "all",
+   "scene": "breach",
+   "text": "கரை உடைஞ்சு போச்சு! தண்ணி எல்லாம் வயலுக்குள்ள ஓடுது!",
+   "sfx": [
+    [
+     "rumble",
+     0.2
+    ]
+   ]
+  },
+  {
+   "n": 8,
+   "take": "all",
+   "scene": "plant",
+   "text": "அதனால, நம்ம ஊருல கரை மேல வரிசையா பனை நட்டாங்க."
+  },
+  {
+   "n": 9,
+   "take": "all",
+   "scene": "roots",
+   "text": "கரையை வெட்டி உள்ள பாத்தா... நிறைய நிறைய வேர்கள்!"
+  },
+  {
+   "n": 10,
+   "take": "all",
+   "scene": "roots",
+   "text": "இந்த வேர்கள், மண்ணை ஒரு வலை மாதிரி இறுக்கி பிடிச்சுக்கும்னு சொல்றாங்க."
+  },
+  {
+   "n": 11,
+   "take": "all",
+   "scene": "hold",
+   "text": "இப்போ மழை வந்தாலும், தண்ணி தள்ளினாலும், கரை அவ்வளவு ஈஸியா உடையாது!",
+   "sfx": [
+    [
+     "splash",
+     0.2
+    ]
+   ]
+  },
+  {
+   "n": 12,
+   "take": "all",
+   "scene": "gift",
+   "text": "பனைக்கு தினமும் தண்ணி ஊத்த வேணாம். வெயிலையும் வறட்சியையும் தாங்கும்."
+  },
+  {
+   "n": 13,
+   "take": "all",
+   "scene": "gift",
+   "text": "100 வருஷத்துக்கு மேல நிக்கும். நுங்கு, கருப்பட்டி, ஓலை எல்லாம் குடுக்கும்!",
+   "say": "நூறு வருஷத்துக்கு மேல நிக்கும். நுங்கு, கருப்பட்டி, ஓலை எல்லாம் குடுக்கும்!"
+  },
+  {
+   "n": 14,
+   "take": "all",
+   "scene": "today",
+   "text": "இப்போ கூட, ஏரிக்கரையை பலப்படுத்த, 1 கோடி பனை விதை நடுற திட்டம் போட்டிருக்காங்க!",
+   "say": "இப்போ கூட, ஏரிக்கரையை பலப்படுத்த, ஒரு கோடி பனை விதை நடுற திட்டம் போட்டிருக்காங்க!"
+  },
+  {
+   "n": 15,
+   "take": "all",
+   "scene": "name",
+   "text": "இதுக்கு பேரு பனைமரம். நம்ம தமிழ்நாட்டோட மாநில மரம்!",
+   "sfx": [
+    [
+     "chime",
+     0.3
+    ]
+   ]
+  },
+  {
+   "n": 16,
+   "take": "all",
+   "same": 1,
+   "scene": "outro",
+   "text": "இதுக்குத்தான் ஏரிக்கரையில, வரிசையா பனைமரம் நட்டாங்க!"
+  }
+ ],
+ "music": "calm"
+}
