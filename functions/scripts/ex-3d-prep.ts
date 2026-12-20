@@ -12,6 +12,7 @@ import { videoDir, voicePieces } from "../src/explainer/explainer";
 import { pickVideo } from "../src/explainer/videos";
 import * as music from "../src/auto/music";
 import { sfxTrack, SFX_KINDS, type SfxKind } from "../src/auto/sfx";
+import { foleyKinds, foleyLength, mixFoley, type FoleyEvent, type FoleyOpts } from "../src/auto/foley";
 
 const RATE = 24_000;
 const START = 0.35;
@@ -67,27 +68,54 @@ type Pace = { start?: number; gap?: number; sceneGap?: number; tail?: number };
  * Written as 3d/sfx.wav (48 kHz, its own track in the mix and the preview) plus `sfx: [{at, kind}]` in the
  * timeline. Times follow the line times, so they stay in step when the real voice replaces the draft.
  */
-type SfxCue = [string, number];
-function sfxEvents(script: { lines: Array<{ n: number; sfx?: SfxCue[] }> } | null, lines: Array<{ n: number; start: number; end: number }>) {
-  const events: Array<{ at: number; kind: SfxKind }> = [];
+/**
+ * Real recorded foley (Ulagam Ippo 37 on): any kind that is a file in scripts/ex3d/assets/sfx-real plays that
+ * recording (src/auto/foley.ts), with optional settings as a third item:
+ * `["birds", 0, { "len": 5, "gain": 0.25, "fade": 0.8, "from": 1.2 }]`. A synthesised kind of the same name
+ * wins (old videos stay as they were). Timeline entries of file kinds carry `len` (how long they sound), so
+ * the preview plays the whole bed. A sound is cut (with its fade-out) at the end of the video.
+ */
+const FOLEY_DIR = join(FUNCTIONS, "scripts", "ex3d", "assets", "sfx-real");
+const FOLEY_KINDS = foleyKinds(FOLEY_DIR).filter((k) => !SFX_KINDS.includes(k as SfxKind));
+
+type SfxCue = [string, number, FoleyOpts?];
+type SfxEv = { at: number; kind: string; len?: number; opts?: FoleyOpts };
+function sfxEvents(script: { lines: Array<{ n: number; sfx?: SfxCue[] }> } | null, lines: Array<{ n: number; start: number; end: number }>, duration?: number) {
+  const events: SfxEv[] = [];
   for (const l of lines) {
     const cues = script?.lines.find((x) => x.n === l.n)?.sfx ?? [];
-    for (const [kind, f] of cues) {
-      if (!SFX_KINDS.includes(kind as SfxKind)) throw new Error(`Line ${l.n}: unknown sfx "${kind}" (known: ${SFX_KINDS.join(", ")})`);
-      const at = f < 0 ? l.start + Math.max(-1, f) : l.start + (l.end - l.start) * Math.min(1, f);
-      events.push({ at: +Math.max(0, at).toFixed(3), kind: kind as SfxKind });
+    for (const [kind, f, opts] of cues) {
+      const file = FOLEY_KINDS.includes(kind);
+      if (!SFX_KINDS.includes(kind as SfxKind) && !file)
+        throw new Error(`Line ${l.n}: unknown sfx "${kind}" (synthesised: ${SFX_KINDS.join(", ")}; recorded: ${FOLEY_KINDS.join(", ")})`);
+      const at = +Math.max(0, f < 0 ? l.start + Math.max(-1, f) : l.start + (l.end - l.start) * Math.min(1, f)).toFixed(3);
+      if (!file) {
+        events.push({ at, kind });
+        continue;
+      }
+      let len = foleyLength(FOLEY_DIR, { at, kind, ...opts });
+      if (duration != null && at + len > duration) {
+        if (at >= duration - 0.05) throw new Error(`Line ${l.n}: sfx "${kind}" at ${at} s starts after the video ends (${duration} s)`);
+        console.warn(`  sfx ${kind}@${at.toFixed(2)}: cut from ${len.toFixed(2)} s to the video end (${(duration - at).toFixed(2)} s)`);
+        len = +(duration - at).toFixed(3);
+      }
+      events.push({ at, kind, len, opts: { ...opts, len } });
     }
   }
   return events.sort((a, b) => a.at - b.at);
 }
-function writeSfx(out: string, duration: number, events: Array<{ at: number; kind: SfxKind }>) {
+/** The timeline's copy: `{at, kind}` (synthesised, as before) or `{at, kind, len}` (a recording). */
+const tlSfx = (events: SfxEv[]) => events.map((e) => (e.len != null ? { at: e.at, kind: e.kind, len: e.len } : { at: e.at, kind: e.kind }));
+function writeSfx(out: string, duration: number, events: SfxEv[]) {
   const file = join(out, "sfx.wav");
   if (!events.length) {
     if (existsSync(file)) writeFileSync(file, sfxTrack(duration + 0.5, []));
     return;
   }
-  writeFileSync(file, sfxTrack(duration + 2.5, events));
-  console.log(`  sfx: ${events.map((e) => `${e.kind}@${e.at.toFixed(2)}`).join(" ")}`);
+  const synth = events.filter((e) => !e.opts).map((e) => ({ at: e.at, kind: e.kind as SfxKind }));
+  const foley: FoleyEvent[] = events.filter((e) => e.opts).map((e) => ({ ...e.opts, at: e.at, kind: e.kind }));
+  writeFileSync(file, sfxTrack(duration + 2.5, synth, foley.length ? (o, rate) => mixFoley(o, rate, FOLEY_DIR, foley) : undefined));
+  console.log(`  sfx: ${events.map((e) => `${e.kind}@${e.at.toFixed(2)}${e.len != null ? `+${e.len.toFixed(1)}` : ""}`).join(" ")}`);
 }
 
 /**
@@ -197,8 +225,8 @@ function layoutFlow(
   });
   const out = join(dir, "3d");
   mkdirSync(out, { recursive: true });
-  const sfx = sfxEvents(script as never, lines);
-  writeFileSync(join(out, "timeline.json"), JSON.stringify({ slug: meta.slug, title: script.title, fps: 30, duration, ...(loop ? { loop: true } : {}), lines, ...(sfx.length ? { sfx } : {}) }, null, 1));
+  const sfx = sfxEvents(script as never, lines, duration);
+  writeFileSync(join(out, "timeline.json"), JSON.stringify({ slug: meta.slug, title: script.title, fps: 30, duration, ...(loop ? { loop: true } : {}), lines, ...(sfx.length ? { sfx: tlSfx(sfx) } : {}) }, null, 1));
   writeFileSync(join(out, "voice.wav"), wav(pcm));
   const make = MUSIC[musicName] ?? music.brightMusic;
   writeFileSync(join(out, "music.wav"), make(duration + 0.5, seed));
@@ -231,8 +259,8 @@ function layoutDraft(script: { title: string; lines: FlowLine[] }, dir: string, 
   const duration = +(lines[lines.length - 1].end + (pace.tail ?? 0.3)).toFixed(2);
   const out = join(dir, "3d");
   mkdirSync(out, { recursive: true });
-  const sfx = sfxEvents(script as never, lines);
-  writeFileSync(join(out, "timeline.json"), JSON.stringify({ slug: meta.slug, title: script.title, fps: 30, duration, draft: true, ...(loop ? { loop: true } : {}), lines, ...(sfx.length ? { sfx } : {}) }, null, 1));
+  const sfx = sfxEvents(script as never, lines, duration);
+  writeFileSync(join(out, "timeline.json"), JSON.stringify({ slug: meta.slug, title: script.title, fps: 30, duration, draft: true, ...(loop ? { loop: true } : {}), lines, ...(sfx.length ? { sfx: tlSfx(sfx) } : {}) }, null, 1));
   writeFileSync(join(out, "voice.wav"), wav(Buffer.alloc(Math.ceil(duration * RATE) * 2)));
   const make = MUSIC[musicName] ?? music.brightMusic;
   writeFileSync(join(out, "music.wav"), make(duration + 0.5, seed));

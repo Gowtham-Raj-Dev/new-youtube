@@ -225,8 +225,15 @@
   // Sound effects (tl.sfx + sfx.wav): each cue is played by the picture's clock as t passes it, as a slice of
   // sfx.wav from its time, so they stay on the picture even while a draft's browser voice holds the clock.
   const fxOn = document.getElementById("fx");
+  // A cue sounds for its `len` (recorded foley, beds up to ~10 s) or 2.6 s (synthesised); each slice runs to the
+  // next cue or to the end of everything already sounding, whichever is first (no double playback).
   const fxCues = (tl.sfx ?? []).filter((c, i, a) => i === 0 || c.at > a[i - 1].at + 1e-3);
-  let fxCtx = null, fxBuf = null, fxPrev = 0;
+  let fxReach = 0;
+  fxCues.forEach((c, i) => {
+    fxReach = Math.max(fxReach, c.at + (c.len ?? 2.6));
+    c.end = Math.min(fxCues[i + 1]?.at ?? Infinity, fxReach);
+  });
+  let fxCtx = null, fxBuf = null, fxPrev = 0, fxLive = [];
   if (fxCues.length) {
     fxCtx = new AudioContext();
     fetch(cfg.audio?.sfx ?? "/sfx.wav")
@@ -235,19 +242,34 @@
       .then((buf) => (fxBuf = buf ?? null))
       .catch(() => {});
   } else fxOn.parentElement.hidden = true;
+  function fxSlice(at, len) {
+    const s = fxCtx.createBufferSource();
+    s.buffer = fxBuf;
+    const g = fxCtx.createGain();
+    g.gain.value = 0.6;
+    s.connect(g).connect(fxCtx.destination);
+    s.start(0, at, Math.max(0.05, len));
+    fxLive.push(s);
+    s.onended = () => (fxLive = fxLive.filter((x) => x !== s));
+  }
   function fxPlay(from, to) {
     if (!fxBuf || !fxOn.checked || to <= from || to - from > 0.5) return;
-    fxCues.forEach((c, i) => {
+    fxCues.forEach((c) => {
       if (c.at < from || c.at >= to) return;
-      const len = Math.min(2.6, (fxCues[i + 1]?.at ?? c.at + 2.6) - c.at);
-      const s = fxCtx.createBufferSource();
-      s.buffer = fxBuf;
-      const g = fxCtx.createGain();
-      g.gain.value = 0.6;
-      s.connect(g).connect(fxCtx.destination);
-      s.start(0, c.at, Math.max(0.05, len));
+      fxSlice(c.at, c.end - c.at);
     });
   }
+  // Pause / seek: stop what is sounding; play / seek while playing: pick up a long sound from the middle.
+  function fxStop() {
+    for (const s of fxLive) try { s.stop(); } catch {}
+    fxLive = [];
+  }
+  function fxResume(x) {
+    if (!fxBuf || !fxOn.checked) return;
+    const c = fxCues.find((c) => c.at < x && x < c.end - 0.1);
+    if (c) fxSlice(x, c.end - x);
+  }
+  fxOn.onchange = () => (fxOn.checked ? playing && fxResume(t) : fxStop());
 
   // Scene list from the plan ("key from–to").
   const scenesEl = document.getElementById("scenes");
@@ -274,6 +296,8 @@
     syncAudio();
     fxCtx?.resume();
     fxPrev = t;
+    fxStop();
+    fxResume(t);
     if (DRAFT) nextLine = lineAt(t);
     else voice.play();
     if (musicOn.checked) music.play();
@@ -285,6 +309,7 @@
     voice.pause();
     music.pause();
     stopSpeech();
+    fxStop();
     playBtn.textContent = "▶ Play";
     big.textContent = "▶";
   }
@@ -294,6 +319,8 @@
     t0 = t;
     fxPrev = t;
     syncAudio();
+    fxStop();
+    if (playing) fxResume(t);
     if (DRAFT) {
       stopSpeech();
       nextLine = lineAt(t);

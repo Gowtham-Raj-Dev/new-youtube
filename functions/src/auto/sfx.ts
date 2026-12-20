@@ -67,8 +67,11 @@ function tone(out: Float32Array, at: number, seconds: number, freq: (t: number) 
   }
 }
 
-/** A mono 16-bit WAV, `seconds` long, with each effect at its time. */
-export function sfxTrack(seconds: number, events: SfxEvent[]): Buffer {
+/**
+ * A mono 16-bit WAV, `seconds` long, with each effect at its time. `mix` (optional) adds more sound into the
+ * float track (48 kHz) before it is written: the real recorded foley of the 3D Shorts (src/auto/foley.ts).
+ */
+export function sfxTrack(seconds: number, events: SfxEvent[], mix?: (out: Float32Array, rate: number) => void): Buffer {
   const n = Math.max(1, Math.round(seconds * SR));
   const out = new Float32Array(n);
   let state = 12345;
@@ -269,6 +272,7 @@ export function sfxTrack(seconds: number, events: SfxEvent[]): Buffer {
         cymbal(out, at + 0.36, 0.9, 0.22, rnd);
     }
   }
+  mix?.(out, SR);
 
   const pcm = Buffer.alloc(n * 2);
   for (let i = 0; i < n; i++) pcm.writeInt16LE(Math.round(Math.max(-1, Math.min(1, out[i])) * 32767), i * 2);
