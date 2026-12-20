@@ -36,6 +36,27 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const ENV = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
 const camera = new THREE.PerspectiveCamera(38, W / H, 0.01, 200);
 
+/**
+ * Async loads (HDRIs, textures: kit/real.js) register here; __setup waits for all of them before the first
+ * frame, so every frame is drawn with everything loaded (no pop-in). Returns the promise.
+ */
+const PENDING = new Set();
+function track(p) {
+  PENDING.add(p);
+  p.then(() => PENDING.delete(p), () => PENDING.delete(p));
+  return p;
+}
+/**
+ * Draws one scene to the 3D canvas with that scene's own exposure and tone mapping (scene.userData, set by
+ * kit/real.js realSky); scenes that set neither get the engine's old 1.0 / ACES, unchanged.
+ */
+function render3d(scene) {
+  const u = scene.userData;
+  renderer.toneMappingExposure = u.exposure ?? 1.0;
+  renderer.toneMapping = u.toneMapping ?? THREE.ACESFilmicToneMapping;
+  renderer.render(scene, camera);
+}
+
 // ───────────────────────── lathe shells ─────────────────────────
 function splinePts(ctl, n) {
   return new THREE.SplineCurve(ctl.map(([x, y]) => new V2(x, y))).getSpacedPoints(n);
@@ -686,6 +707,8 @@ window.__setup = async (tl) => {
   });
   groups.forEach((g, i) => (g.to = i === groups.length - 1 ? tl.duration + 1 : groups[i + 1].from));
   for (const g of groups) g.scene = g.make(cues(g.lines), tl);
+  // Everything the factories started loading (real-look HDRIs and textures) is in before frame 0.
+  while (PENDING.size) await Promise.all([...PENDING]);
   // Items' first appearance (for the big title), and how many there are ("2 / 5").
   const seen = new Set();
   for (const g of groups) {
@@ -697,7 +720,11 @@ window.__setup = async (tl) => {
   }
   PLAN = { tl, groups, caps: tl.lines.flatMap(chunks), items: tl.items ?? Math.max(0, ...groups.map((g) => g.scene.item?.no ?? 0)) };
   // Compile every scene once so the first frames don't stall.
-  for (const g of groups) renderer.compile(g.scene.scene, camera);
+  for (const g of groups) {
+    renderer.toneMapping = g.scene.scene.userData.toneMapping ?? THREE.ACESFilmicToneMapping;
+    renderer.compile(g.scene.scene, camera);
+  }
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
   return groups.map((g) => `${g.key} ${g.from.toFixed(2)}–${g.to.toFixed(2)}`);
 };
 
@@ -766,7 +793,7 @@ function compose(t) {
   if (xp > 0.002) {
     resetUi();
     groups[gi - 1].scene.update(t);
-    renderer.render(groups[gi - 1].scene.scene, camera);
+    render3d(groups[gi - 1].scene.scene);
     if (!XF_CV) {
       XF_CV = document.createElement("canvas");
       XF_CV.width = X.canvas.width;
@@ -776,7 +803,7 @@ function compose(t) {
   }
   resetUi();
   g.scene.update(t);
-  renderer.render(g.scene.scene, camera);
+  render3d(g.scene.scene);
   // A 2D backdrop behind the 3D (scenes with no background), else black under it.
   paintShot(X);
   if (xp > 0.002) {
@@ -790,6 +817,17 @@ function compose(t) {
   if (thumb) {
     drawThumb(TH, t);
     return;
+  }
+  // Real-look scenes (kit/real.js): a soft dark gradient at the bottom keeps the white captions readable
+  // over bright photographed ground and sky (scene.userData.capShade, 0 = none). Toy scenes never set it.
+  const shade = g.scene.scene.userData.capShade ?? 0;
+  if (shade > 0.003) {
+    const gr = X.createLinearGradient(0, 1380, 0, H);
+    gr.addColorStop(0, "rgba(0,0,0,0)");
+    gr.addColorStop(0.45, `rgba(0,0,0,${shade * 0.75})`);
+    gr.addColorStop(1, `rgba(0,0,0,${shade})`);
+    X.fillStyle = gr;
+    X.fillRect(0, 1380, W, H - 1380);
   }
   for (const l of ui.labels) drawLabel(l);
   for (const fn of ui.draw) {
@@ -963,7 +1001,7 @@ export {
   clamp01, ease, lerp, k, win, fract, hash, rng, tex, blotch, sky,
   splinePts, radiusAt, shell, band, caps, lathe, vessel, BACK, FRONT,
   lights, room, windowLight, box, sprites, setSprite, dots, setDot, glide,
-  rrect, runs, drawRuns, wrap,
+  rrect, runs, drawRuns, wrap, track,
 };
 
 window.__ready = true;

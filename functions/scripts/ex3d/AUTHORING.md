@@ -17,6 +17,40 @@ Everything below applies, with these changes:
 - **YouTube text:** after the draft prep made the folder, write `<video folder>/<NN folder>.txt` in the format of `Videos/18 Railway Track Stones/18 Railway Track Stones.txt` (TITLE with `#shorts`, Tamil DESCRIPTION + one English paragraph + the like/subscribe/comment lines + the ℹ️ line with "Voice: AI text-to-speech", hashtags, TAGS ≤ 500 chars).
 The skeleton at the end was rendered and checked (stills + sheet) on 2026-12-16.
 
+## 0b. Real look (42 on) — photographed light instead of the toy look
+Videos 42+ (ancient Tamil/Indian architecture and crafts) use `kit/real.js`: real sky light from CC0 Poly Haven HDRIs, PBR photo textures, a sun matched to the sky, soft shadows. Example: `videos/ulagam-ippo/99.js` (test scenes: granite vimana, lotus carving, logs + rope, kattumaram on the sea).
+- **Opt in per scene** (not per script): calling `realSky(scene, {...})` in a factory makes that scene real (its sky, light, exposure, tone mapping, caption shade live in `scene.userData`). Scenes that don't call it, and all old videos, render exactly as before (checked: 37 still byte-identical). Keep `"look": "decrypted-things"` in the script (music, pace, loop, captions). This rule overrides §5 "bright toy look" for these videos only.
+- **Assets:** `node scripts/ex3d/real-assets.mjs` once per machine (git-ignored, ~100 MB, slow line: ~10 min). More: `--hdri=id,id --tex=id,id` (ids from polyhaven.com; only Poly Haven = CC0). `--list` shows what is there. A missing id throws a clear error at setup.
+- **Imports:** `import { loadReal, realSky, pbr, metal, METAL, rbox, worldUV, ground, water, blob, rope, coil, loadPeople, person, SKIN } from "/kit/real.js";`
+- **preload:** `await loadReal({ hdri: [...], tex: [...] })` (+ `loadPeople`). Anything not preloaded still loads before frame 0 (setup waits for every tracked load), but preloading keeps the materials simple.
+
+| call | what |
+|---|---|
+| `realSky(scene, { hdri, sunFrom:[x,z] \| rotate:deg, target:[x,y,z], box, background:true\|false\|0–1 blur, exposure, env, bg, tone:"aces"\|"agx"\|"neutral", sun:false\|{power,color,dir,radius,mapSize}, fog: density\|[near,far], capShade })` → `{ sun }` | sky + light. `sunFrom` turns the sky so the sun shines from that side (camera on +z: `[-1, 1]` = front-left); its height is the HDRI's. `box` = shadow half-size round `target` (just over the set). The sun's real energy is cut out of the HDRI into the directional light (real shadow contrast) and the exposure is automatic from the HDRI's brightness: `exposure` and `sun.scale` are **multipliers** (1 = as measured; e.g. `exposure: 1.2` brighter), `sun.power` an absolute override. Per-HDRI background blur defaults are in `SKIES`. |
+| `pbr(id, { tile=1, repeat, color, normalScale, roughness, metalness, ao, rotation, offset, physical, …material fields })` | MeshStandardMaterial from the photo set (colour sRGB, GL normal, AO/rough/metal). `tile` = metres per repeat on world-size UVs (`rbox`, `ground`, `worldUV`); `repeat:[u,v]` for ordinary UVs (cylinders, lathes: u = round, v = along). `color` tints the photo (grey it for granite: `0xb9b6b0`). Make materials once (a lazy `mats()`), never in update. |
+| `metal(METAL.bronze, { roughness=0.32, scratches:"rust_coarse_01", tile, patina:0–1 })` | metals (`METAL` = bronze, brass, copper, gold, iron, silver) |
+| `rbox(w,h,d, mat, x,y,z, scene?, { bevel=0.02, uvShift:[u,v] })` | block with rounded edges + world UVs (use instead of `box` for stone/wood; `uvShift` so neighbours don't repeat the same patch) |
+| `worldUV(geometry)` | world-size box-projected UVs for any geometry (extrudes, custom) built at real size |
+| `ground(scene, id \| material, { tile=2.5, y=0, size=160, fade:[30,75] \| null })` | ground plane that fades into the horizon (no hard edge) and hides tiling; `fade:null` indoors |
+| `water(scene, { y, color, tile=1.5, speed, wave=0.25, opacity, fade })` → `{ mesh, update(t) }` | reflective sea/pond; call `update(t)` every frame |
+| `rope(curve, { radius=0.02, pitch=0.07, color, mat })`, `coil([x,y,z], { axis, r, width, turns })` | 3-strand twisted jute rope along any curve; coil = a lashing curve round an axis |
+| `blob(scene, x, z, w, d, opacity=0.55, y=0)` | soft contact shadow under objects (makes them sit on the ground) |
+
+**Downloaded starter set** (ids for `hdri` / `pbr`):
+- HDRIs: `kloofendal_48d_partly_cloudy_puresky` sunny midday + clouds (temples, courtyards, quarries) · `qwantani_late_afternoon_puresky` golden hour, low sun (carving close-ups, endings, long shadows) · `kloofendal_overcast_puresky` soft grey (calm, shadowless) · `kloofendal_misty_morning_puresky` white mist (Nilgiri mornings) · `rainforest_trail` forest all round (Kerala forest temple) · `misty_pines` tall trees in fog (Nilgiri sholas, hill huts) · `secluded_beach` blue sea, sand, rocks (coast, pearl diving) · `hayloft` warm wooden barn (workshops: bronze casting, palm-leaf copying) · `smelting_tower_interior` dim stone room with one bright door (sanctum, forge, cave).
+- Textures: stone `rock_01` (smooth grey: pillars, sculpture), `granite_tile_04` (granite slabs: courtyard floors, steps), `granite_wall` (rough granite courses), `sandstone_blocks_05` (dressed blocks; tint grey = granite walls), `old_sandstone_02` (chiselled: carving, quarry faces), `rock_boulder_dry` (raw boulder) · ground `coast_sand_01` (beach), `aerial_beach_01` (rippled sand: sea floor), `brown_mud_dry` (dry soil), `cracked_red_ground` (red earth), `forest_leaves_02` (forest floor), `leafy_grass` (grass) · wood/plant `raw_wooden_floor_01` (weathered planks), `bark_brown_02` (logs, trunks), `palm_tree_bark` (palm/palmyra trunks), `bamboo_wall` (bamboo), `reed_roof_04` (thatch) · clay `clay_plaster` (mud walls, casting moulds), `clay_floor_001` (clay floor) · `rust_coarse_01` (rusted iron; also scratches for `metal`) · `hessian_230` (jute: sacks, cloth, rope, palm-leaf bundle wraps). No palm-leaf or water photo: palm leaves = `pbr("hessian_230", { color: 0xd8c08a })` on thin bent planes, water = `water()`.
+
+**Making it look real (checked in 99's stills):**
+- Real sizes in metres; build geometry at size (scale breaks world UVs). Rounded edges (`rbox`) everywhere; nothing perfectly sharp or perfectly clean.
+- Light from the side (`sunFrom`) shows relief; front light flattens it. Golden hour + raking light for carvings. Overcast/misty skies: shadows go very soft by themselves.
+- Keep `box` tight (shadow sharpness) and the camera low (eye height ~1.6 m) for scale; a person (`person()`) next to big things. The Quaternius people are still low-poly: keep them small in frame or in the distance.
+- `fog` (0.003–0.01 outdoors) gives distance haze in the sky's own colour; misty HDRIs want 0.02+.
+- Captions: real scenes get a soft dark gradient at the bottom (`capShade` 0.35) so white captions read over bright ground; THUMB and hookQ lines already have outlines.
+- Cost (99, measured 2026-12-20): ≈ 0.27–0.40 s a frame at 2K once warm; the first frame of each scene 1–2 s, setup ≈ 20 s (shader compile + sky conversion). Fewer, bigger meshes; `rope` makes ~3k-segment tubes (fine for a few). No post-processing/bloom.
+- **GPU memory** (the AMD GPU shares the 7 GB RAM): use **≤ 4 HDRIs per video**, keep `mapSize` 2048 (4096 crashed the GPU with 4 skies). A lost WebGL context shows as an **all-black still** (log: `CONTEXT_LOST_WEBGL` or `VALIDATE_STATUS false`): free RAM (close Chrome/VS Code windows) and run it again.
+- Debug: `window.__realDebug = true;` at the top of a scene file logs each sky's measured sun direction, strength and exposure in the still log.
+- Too dark/bright: `exposure: 1.2` / `0.85` (multiplier). Shadows too weak/strong: `sun: { scale: 1.3 }`. Background too sharp/busy: `background: 0.05` (blur).
+
 **Files per video** (paths from `functions/`):
 - script `scripts/ex3d/videos/decrypted-things/NN.json`
 - scene file `scripts/ex3d/videos/decrypted-things/NN.js`
