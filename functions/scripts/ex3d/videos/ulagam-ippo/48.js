@@ -988,8 +988,8 @@ export const THUMB = {
   y: 130,
   centerY: 330,
   lines: [
-    { text: "காட்டு மலை உச்சியில", kind: "ink", size: 92 },
-    { text: "கோயில் <em>எப்படி?</em>", kind: "banner", size: 104 },
+    { text: "சபரிமலை கோயில்", kind: "ink", size: 104 },
+    { text: "<em>எப்படி</em> கட்டினாங்க?", kind: "banner", size: 96 },
     { text: "வாங்க <em>பாக்கலாம்</em>", kind: "banner", size: 72, y: 0, color: "#0b1d4a", stroke: "#030a1f", tilt: 0.025 },
   ],
 };
