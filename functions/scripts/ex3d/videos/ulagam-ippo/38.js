@@ -649,18 +649,16 @@ function build(c) {
     planks.push(p);
   }
   const keys = [
-    { t: c.s(0) - 0.4, p: [1.4, 1.9, 8.6], l: [0.2, 0.4, 4.6] },
-    { t: c.e(0), p: [1.4, 2.7, 9.6], l: [0.05, 0.3, 4.2] },
-    { t: c.e(1) + 0.4, p: [1.1, 3.9, 10.4], l: [-0.05, 0.15, 4.1] },
+    { t: c.s(0) - 0.4, p: [1.4, 2.7, 9.6], l: [0.05, 0.3, 4.2] },
+    { t: c.e(0) + 0.4, p: [1.1, 3.9, 10.4], l: [-0.05, 0.15, 4.1] },
   ];
-  const tB0 = at(c, 1, 0.1), tB1 = at(c, 1, 0.55);
+  const tB0 = at(c, 0, 0.1), tB1 = at(c, 0, 0.55);
   return {
     scene,
     update(t) {
       glide(keys, t, 38);
       sea.update(t);
-      const v = k(t, at(c, 0, 0.3), at(c, 0, 0.5)) * (1 - k(t, c.e(0), c.e(0) + 0.5));
-      boy.blend(v > 0.01 ? [["Victory", t - at(c, 0, 0.3), v], ["Idle", t, 1 - v]] : [["Idle", t, 1]]);
+      boy.blend([["Idle", t, 1]]);
       // Line 4: the boat rises out of the sand (smooth, no overshoot); the planks go into it.
       const b = k(t, tB0, tB1);
       hb.outer.visible = b > 0.001;
@@ -670,8 +668,8 @@ function build(c) {
         p.visible = u < 0.999;
         p.scale.setScalar(Math.max(0.001, 1 - u));
       });
-      ui.label("hol", "உள்ள குழி", new V3(-0.2, sandY(3.6) + 0.15, 3.6), win(t, at(c, 1, 0.55), c.e(1) + 0.4, 0.25, 0.2), "cool");
-      ui.draw.push((X) => tick(X, 540, 400, 120, win(t, at(c, 1, 0.7), c.e(1) + 0.4, 0.15, 0.2)));
+      ui.label("hol", "உள்ள குழி", new V3(-0.2, sandY(3.6) + 0.15, 3.6), win(t, at(c, 0, 0.55), c.e(0) + 0.4, 0.25, 0.2), "cool");
+      ui.draw.push((X) => tick(X, 540, 400, 120, win(t, at(c, 0, 0.7), c.e(0) + 0.4, 0.15, 0.2)));
     },
   };
 }

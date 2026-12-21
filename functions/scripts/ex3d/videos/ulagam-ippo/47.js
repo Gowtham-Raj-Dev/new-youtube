@@ -478,8 +478,7 @@ function finale(c, tl, mode) {
           { t: c.s(0) - 0.4, p: [95, 40, 170], l: [-40, 22, -20] },
           { t: at(c, 0, 0.7), p: [70, 14, 150], l: [0, 27, 0] },
           { t: c.s(1), p: [48, 6, 138], l: [0, 28, 10] },
-          { t: c.s(2), p: [30, 3, 128], l: [0, 27, 20] },
-          { t: c.e(2) + 0.5, p: [22, 2.2, 122], l: [0, 28, 20] },
+          { t: c.e(1) + 0.5, p: [30, 3, 128], l: [0, 27, 20] },
         ]
       : [
           { t: t0, p: [52, 1.7, 118], l: [0, 40, 4] },
@@ -529,13 +528,6 @@ function finale(c, tl, mode) {
         pill(X, "ராஜராஜ சோழன் · 1010", 540, 300, aR * (1 - aN), { size: 56 });
         nameTag(X, "தஞ்சை பெரிய கோயில்", 540, 330, aN);
         sparkles(X, 540, 330, 300, aN, tt, 7, 4);
-      });
-      // Line 3: 1,000 years + UNESCO.
-      const a3 = win(t, at(c, 2, 0.05), c.e(2) + 0.4, 0.3, 0.25), a4 = win(t, at(c, 2, 0.5), c.e(2) + 0.4, 0.3, 0.25);
-      ui.draw.push((X) => {
-        pill(X, "1,000+ வருஷம்", 540, 260, a3, { size: 60 });
-        tick(X, 540, 420, 110, a3);
-        pill(X, "UNESCO உலக பாரம்பரிய சின்னம்", 540, 580, a4, { size: 48, bg: "rgba(14,80,50,0.9)" });
       });
     },
   };
@@ -596,34 +588,19 @@ function plain(c) {
     const a = hash(i, 1) * 6.28, d = 25 + hash(i, 2) * 200;
     palm(scene, Math.cos(a) * d, -Math.abs(Math.sin(a)) * d - 10, 9 + hash(i, 3) * 5, hash(i, 4) * 6);
   }
-  const blk = new THREE.Group();
-  rbox(2.8, 1.5, 1.6, M.raw, 0, 0.75, 0, blk, { bevel: 0.08 });
-  rbox(2.2, 1.2, 1.4, M.raw, 0.3, 2.1, 0.05, blk, { bevel: 0.08, uvShift: [0.3, 0.6] });
-  blk.position.set(0, 0, -6);
-  scene.add(blk);
-  const sh = blob(scene, 0, -6, 3.6, 2.2, 0.5);
-  const tB = at(c, 1, 0.45), tL = at(c, 1, 0.62);
   const keys = [
     { t: c.s(0) - 0.4, p: [-6, 1.7, 14], l: [10, 3, -60] },
-    { t: c.e(0), p: [-2, 1.7, 12], l: [-10, 3, -60] },
-    { t: at(c, 1, 0.4), p: [3, 2.6, 6], l: [0, 1.2, -6] },
-    { t: c.e(1) + 0.4, p: [4, 2.8, 4.6], l: [0, 1.3, -6] },
+    { t: c.e(0) + 0.4, p: [-2, 1.7, 12], l: [-10, 3, -60] },
   ];
   return {
     scene,
     update(t) {
-      if (t < c.s(1) - 0.2) cam(keys.slice(0, 2), t, 40);
-      else cam([{ ...keys[2], p: [4, 2.9, 7.5], t: c.s(1) - 0.2 }, keys[3]], t, 40);
-      const f = k(t, tB, tL);
-      blk.visible = f > 0.001;
-      sh.visible = blk.visible;
-      blk.position.y = (1 - f * f) * 10;
+      cam(keys, t, 40);
       const a1 = win(t, at(c, 0, 0.35), c.e(0) + 0.3, 0.25, 0.25);
       ui.draw.push((X) => {
         cross(X, 540, 420, 140, a1);
         pill(X, "கல் மலை இல்ல", 540, 610, a1);
       });
-      ui.label("blk", "கருங்கல்", new V3(0, 2.8, -6), win(t, tL + 0.1, c.e(1) + 0.4, 0.25, 0.2), "cool");
     },
   };
 }
@@ -884,38 +861,35 @@ function rampScene(c) {
   r.R.updateMatrixWorld(true);
   const RW = (x, y, z) => r.R.localToWorld(new V3(x, y, z)).toArray();
   const SL = RH / RL, cx0 = -0.2 * RL, cx1 = -0.165 * RL;
+  const cutT0 = c.e(1) + 0.25;
   const keys = [
     // 10: low near the waiting stone, looking up at the tower: no crane
     { t: c.s(0) - 0.4, p: [62, 4, 94], l: [2, 24, 2] },
     { t: c.e(0), p: [66, 5, 100], l: [0, 25, 0] },
     // 11-12: pull back high, the ramp stretches away
     { t: at(c, 1, 0.6), p: [120, 62, 150], l: [-80, 20, -50] },
-    { t: c.e(2), p: [128, 70, 150], l: [-120, 12, -80] },
+    { t: c.e(1) + 0.4, p: [128, 70, 150], l: [-120, 12, -80] },
     // 13: on the ramp, behind and beside the convoy, looking up the ramp to the tower
-    { t: c.s(3) - 0.2, p: RW(cx0 + 34, RH + (cx0 + 34) * SL + 7, 15), l: RW(cx0 + 6, RH + (cx0 + 6) * SL + 1, 0) },
-    { t: c.e(3), p: RW(cx1 + 31, RH + (cx1 + 31) * SL + 6, 13), l: RW(cx1 + 6, RH + (cx1 + 6) * SL + 1, 0) },
-    // 14: at the top
-    { t: c.s(4), p: [22, 63, 30], l: [0, DOME_Y + 1.2, 0] },
-    { t: c.e(4) + 0.4, p: [19, 61, 26], l: [0, DOME_Y + 1.2, 0] },
+    { t: cutT0, p: RW(cx0 + 34, RH + (cx0 + 34) * SL + 7, 15), l: RW(cx0 + 6, RH + (cx0 + 6) * SL + 1, 0) },
+    { t: c.e(2), p: RW(cx1 + 31, RH + (cx1 + 31) * SL + 6, 13), l: RW(cx1 + 6, RH + (cx1 + 6) * SL + 1, 0) },
   ];
-  const cutT = c.e(2) + 0.25, topT = c.e(3) + 0.2;
+  const cutT = c.e(1) + 0.25, topT = c.e(2) + 0.2;
   return {
     scene,
     update(t) {
-      // Hard camera jumps between beats (13, 14) via separate key sets.
+      // Hard camera jumps before line 13, via separate key sets.
       if (t < cutT) cam(keys.slice(0, 4), t, 40);
-      else if (t < topT) cam(keys.slice(4, 6), t, 40);
-      else cam(keys.slice(6), t, 40);
+      else cam(keys.slice(4, 6), t, 40);
       const g = k(t, g0, g1);
       r.mesh.scale.x = Math.max(0.002, g);
       r.mesh.visible = g > 0.001;
       // Waiting stone: only in line 10-12.
       wait.visible = t < cutT;
       // Convoy on the ramp: line 13.
-      const onRamp = t >= cutT && t < topT;
+      const onRamp = t >= cutT;
       r.convoy.visible = onRamp;
       if (onRamp) {
-        const u = lerp(0.2, 0.165, k(t, c.s(3), c.e(3)));
+        const u = lerp(0.2, 0.165, k(t, c.s(2), c.e(2)));
         convoyAt(r, u);
         r.eles.forEach((e) => e.step(t, 2.2));
         for (let i = 0; i < 24; i++) {
@@ -924,15 +898,6 @@ function rampScene(c) {
         }
         r.cr.done();
       }
-      // The top: dome in place, the pieces part a little (line 14).
-      const top = t >= topT;
-      T.neck.visible = top;
-      T.dome.visible = top;
-      const ex = k(t, at(c, 4, 0.2), at(c, 4, 0.5));
-      T.wedges.forEach((w, j) => {
-        const a = (j * Math.PI) / 4 + Math.PI / 4;
-        w.position.set(Math.sin(a) * ex * 0.7, 0, Math.cos(a) * ex * 0.7);
-      });
       for (let i = 0; i < NG; i++) gcr.set(i, 18 + hash(i, 1) * 16, 0, 26 + hash(i, 2) * 14, hash(i, 3) * 6, 0, i % 3 !== 0);
       gcr.done();
       // Line 10: no crane.
@@ -944,21 +909,11 @@ function rampScene(c) {
       ui.label("q", "இதை எப்படி மேல?", new V3(30, 6, 50), win(t, at(c, 0, 0.1), c.e(0) + 0.3, 0.25, 0.2), "hot");
       // Line 11-12: the ramp and its start.
       ui.label("rp", "மண் சரிவு பாதை ≈ 6 கி.மீ.", new V3(-80 * Math.cos(RYAW) - 4, RH * 0.8 + 2, 80 * Math.sin(RYAW)), win(t, at(c, 1, 0.55), c.e(1) + 0.3, 0.25, 0.2), "");
-      const far = new V3(-4.2 - 330 * Math.cos(RYAW), 6, 330 * Math.sin(RYAW));
-      ui.label("sp", "சாரப்பள்ளம்", far, win(t, at(c, 2, 0.1), c.e(2) + 0.2, 0.25, 0.2), "good");
-      const aA = win(t, at(c, 2, 0.15), c.e(2) + 0.2, 0.25, 0.2);
-      if (aA > 0.01)
-        ui.draw.push((X) => {
-          const p0 = screen(far), p1 = screen(new V3(-4.2, RH, 0));
-          arrow(X, p0.x + (p1.x - p0.x) * 0.25, p0.y + (p1.y - p0.y) * 0.25, Math.atan2(p1.y - p0.y, p1.x - p0.x), 160, aA, "#ffd23a", 26);
-        });
       // Line 13: 80 tonnes.
       if (onRamp) {
         const w = r.dome.getWorldPosition(new V3()).add(new V3(0, 5, 0));
-        ui.label("ton", "80 டன்?", w, win(t, at(c, 3, 0.1), topT, 0.25, 0.15), "hot");
+        ui.label("ton", "80 டன்?", w, win(t, at(c, 2, 0.1), topT, 0.25, 0.15), "hot");
       }
-      // Line 14: several pieces.
-      ui.label("pc", "பல துண்டு?", new V3(0, DOME_Y + 4.6, 0), win(t, at(c, 4, 0.3), c.e(4) + 0.3, 0.25, 0.2), "cool");
     },
   };
 }

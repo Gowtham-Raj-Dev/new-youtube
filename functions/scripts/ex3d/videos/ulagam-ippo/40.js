@@ -786,12 +786,11 @@ function buildScene(c) {
   const w = world(scene, { target: [0, 0.4, 0.5], box: 7 });
   const wk = person("Worker_Male", { height: 0.62, colors: { Skin: SKIN.brown, Shirt: 0xf2e4c8, Pants: 0x2b6cb0, Vest: 0xff8a1f, Hat: 0xf2e4c8 } });
   scene.add(wk.group);
-  const tB0 = at(c, 0, 0.3), tB1 = at(c, 1, 0.4);
-  const tW0 = at(c, 1, 0.45), tW1 = c.e(1);
+  const tB0 = at(c, 0, 0.03), tB1 = at(c, 0, 0.42);
+  const tW0 = at(c, 0, 0.45), tW1 = c.e(0);
   const keys = [
-    { t: c.s(0) - 0.4, p: [6.0, 9.6, 15.0], l: [0, 0.0, -3.4] },
-    { t: c.e(0), p: [5.5, 8.6, 13.6], l: [0, 0.0, -3.2] },
-    { t: c.e(1) + 0.4, p: [4.8, 7.4, 12.2], l: [0, 0.2, -3.0] },
+    { t: c.s(0) - 0.4, p: [5.5, 8.6, 13.6], l: [0, 0.0, -3.2] },
+    { t: c.e(0) + 0.4, p: [4.8, 7.4, 12.2], l: [0, 0.2, -3.0] },
   ];
   return {
     scene,
@@ -806,17 +805,16 @@ function buildScene(c) {
         return Math.max(0.003, y0 * g);
       });
       w.water(lerp(0, 0.5, k(t, tW0, tW1)));
-      // A worker carries earth toward the bund on line 3, then works there.
-      const u = clamp01((t - (c.s(0) - 0.3)) / (tB0 - c.s(0) + 0.6));
+      // A worker carries earth toward the bund first, then works there.
+      const u = clamp01((t - (c.s(0) - 0.4)) / (tB0 - c.s(0) + 0.9));
       wk.group.position.set(lerp(2.6, 1.4, u), 0, lerp(4.2, 1.6, u));
       wk.group.rotation.y = Math.PI + 0.45;
       const walk = 1 - k(t, tB0, tB0 + 0.4);
       wk.blend([["Walk_Carry", t, walk], ["PickUp", 0.5 + 0.25 * Math.sin(t * 3), 1 - walk]]);
-      ui.label("b", "மண் கரை", new V3(2.4, CREST + 0.1, zc(2.4)), win(t, at(c, 1, 0.3), c.e(1) + 0.4, 0.3, 0.2), "");
-      ui.label("w", "மழைத்தண்ணி", new V3(-1.5, 0.5, -4.5), win(t, at(c, 1, 0.65), c.e(1) + 0.4, 0.3, 0.2), "cool");
-      ui.label("here", "ஏரி இங்கே!", new V3(-1.2, 0.05, -3.2), win(t, at(c, 0, 0.15), c.e(0) + 0.2, 0.3, 0.2), "cool");
-      ui.label("f", "வயல்", new V3(-2.6, 0.1, 3.4), win(t, at(c, 0, 0.3), c.e(0) + 0.2, 0.3, 0.2), "good");
-      ui.draw.push((X) => tick(X, 540, 400, 120, win(t, at(c, 1, 0.85), c.e(1) + 0.4, 0.2, 0.2)));
+      ui.label("b", "மண் கரை", new V3(2.4, CREST + 0.1, zc(2.4)), win(t, at(c, 0, 0.3), c.e(0) + 0.4, 0.3, 0.2), "");
+      ui.label("w", "மழைத்தண்ணி", new V3(-1.5, 0.5, -4.5), win(t, at(c, 0, 0.65), c.e(0) + 0.4, 0.3, 0.2), "cool");
+      ui.label("f", "வயல்", new V3(-2.6, 0.1, 3.4), win(t, at(c, 0, 0.02), at(c, 0, 0.28), 0.25, 0.2), "good");
+      ui.draw.push((X) => tick(X, 540, 400, 120, win(t, at(c, 0, 0.85), c.e(0) + 0.4, 0.2, 0.2)));
     },
   };
 }

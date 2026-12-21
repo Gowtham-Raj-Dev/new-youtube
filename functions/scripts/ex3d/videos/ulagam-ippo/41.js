@@ -566,36 +566,35 @@ function oneScene(c) {
   const cw = cow(scene);
   const splash = splasher(scene, 10);
   // Times.
-  const tDig0 = at(c, 1, 0.08), tDig1 = at(c, 1, 0.45), tFill0 = at(c, 1, 0.45), tFill1 = at(c, 1, 0.9);
-  const tMurk0 = at(c, 3, 0.1), tMurk1 = at(c, 3, 0.7);
-  const tDrink = at(c, 4, 0.12), tSick = at(c, 4, 0.42);
+  const tDig0 = at(c, 0, 0.08), tDig1 = at(c, 0, 0.45), tFill0 = at(c, 0, 0.45), tFill1 = at(c, 0, 0.9);
+  const tMurk0 = at(c, 2, 0.1), tMurk1 = at(c, 2, 0.7);
+  const tDrink = at(c, 3, 0.12), tSick = at(c, 3, 0.42);
   const WP = [KUL.x + 0.6, 0, KUL.z + KUL.R + 0.2];
   const wKeys = [
-    { t: c.s(0) + 0.1, p: [-3.4, 0, 1.6] },
-    { t: c.e(0) + 0.4, p: [KUL.x + 4.4, 0, 1.6] },
-    { t: c.s(2) - 0.4, p: [KUL.x + 4.4, 0, 1.6], ry: -0.4 },
-    { t: at(c, 2, 0.22), p: WP, ry: Math.PI },
+    { t: c.s(0) - 0.3, p: [-3.4, 0, 1.6] },
+    { t: at(c, 0, 0.8), p: [KUL.x + 4.4, 0, 1.6] },
+    { t: c.s(1) - 0.4, p: [KUL.x + 4.4, 0, 1.6], ry: -0.4 },
+    { t: at(c, 1, 0.22), p: WP, ry: Math.PI },
   ];
   const mKeys = [
-    { t: at(c, 2, 0.08), p: [KUL.x - 3.6, 0, KUL.z + 1.4] },
-    { t: at(c, 2, 0.3), p: [KUL.x - KUL.R - 0.15, 0, KUL.z + 0.5] },
-    { t: at(c, 2, 0.45), p: [KUL.x - MAN_IN.r, MAN_IN.y, KUL.z + 0.3] },
-    { t: at(c, 2, 0.5), p: [KUL.x - MAN_IN.r, MAN_IN.y, KUL.z + 0.3], ry: Math.PI / 2 + 0.4 },
+    { t: at(c, 1, 0.08), p: [KUL.x - 3.6, 0, KUL.z + 1.4] },
+    { t: at(c, 1, 0.3), p: [KUL.x - KUL.R - 0.15, 0, KUL.z + 0.5] },
+    { t: at(c, 1, 0.45), p: [KUL.x - MAN_IN.r, MAN_IN.y, KUL.z + 0.3] },
+    { t: at(c, 1, 0.5), p: [KUL.x - MAN_IN.r, MAN_IN.y, KUL.z + 0.3], ry: Math.PI / 2 + 0.4 },
   ];
   const cKeys = [
-    { t: at(c, 2, 0.35), p: [KUL.x + 1.0, 0, KUL.z - KUL.R - 2.6] },
-    { t: at(c, 2, 0.58), p: [KUL.x + 0.6, 0, KUL.z - KUL.R - 0.3] },
-    { t: at(c, 2, 0.72), p: [KUL.x + 0.5, COW_IN.y, KUL.z - COW_IN.r] },
-    { t: at(c, 2, 0.76), p: [KUL.x + 0.5, COW_IN.y, KUL.z - COW_IN.r], ry: 0.3 },
+    { t: at(c, 1, 0.35), p: [KUL.x + 1.0, 0, KUL.z - KUL.R - 2.6] },
+    { t: at(c, 1, 0.58), p: [KUL.x + 0.6, 0, KUL.z - KUL.R - 0.3] },
+    { t: at(c, 1, 0.72), p: [KUL.x + 0.5, COW_IN.y, KUL.z - COW_IN.r] },
+    { t: at(c, 1, 0.76), p: [KUL.x + 0.5, COW_IN.y, KUL.z - COW_IN.r], ry: 0.3 },
   ];
   const keys = [
-    { t: c.s(0) - 0.4, p: [3.0, 6.0, 7.5], l: [0, 0.3, -3.5] },
-    { t: c.e(0), p: [3.2, 7.6, 7.8], l: [0, -0.3, -2.6] },
-    { t: at(c, 1, 0.6), p: [2.8, 8.0, 7.6], l: [0, -0.7, -2.2] },
-    { t: c.e(2), p: [3.0, 8.2, 7.8], l: [0, -0.5, -2.0] },
-    { t: at(c, 3, 0.6), p: [2.4, 5.8, 5.4], l: [0, -0.6, -2.1] },
-    { t: at(c, 4, 0.3), p: [3.1, 1.9, 4.8], l: [0.4, 0.55, -0.3] },
-    { t: c.e(4) + 0.4, p: [2.9, 1.8, 4.5], l: [0.45, 0.55, -0.3] },
+    { t: c.s(0) - 0.4, p: [3.2, 7.6, 7.8], l: [0, -0.3, -2.6] },
+    { t: at(c, 0, 0.6), p: [2.8, 8.0, 7.6], l: [0, -0.7, -2.2] },
+    { t: c.e(1), p: [3.0, 8.2, 7.8], l: [0, -0.5, -2.0] },
+    { t: at(c, 2, 0.6), p: [2.4, 5.8, 5.4], l: [0, -0.6, -2.1] },
+    { t: at(c, 3, 0.3), p: [3.1, 1.9, 4.8], l: [0.4, 0.55, -0.3] },
+    { t: c.e(3) + 0.4, p: [2.9, 1.8, 4.5], l: [0.45, 0.55, -0.3] },
   ];
   return {
     scene,
@@ -603,7 +602,7 @@ function oneScene(c) {
       glide(keys, t, 38);
       // Line 2: the houses rise, one by one.
       vl.houses.forEach((h, i) => {
-        const u = k(t, at(c, 0, 0.05 + i * 0.08), at(c, 0, 0.3 + i * 0.08));
+        const u = k(t, c.s(0) - 0.5 + i * 0.08, c.s(0) + i * 0.08);
         h.group.visible = u > 0.002;
         h.group.scale.set(h.s, Math.max(0.001, u) * h.s, h.s);
       });
@@ -616,7 +615,7 @@ function oneScene(c) {
       pd.setWater(lerp(FLOOR + 0.004, WL_K, fill));
       pd.water.visible = fill > 0.01;
       pd.flow(t, 1 - 0.7 * k(t, tMurk0, tMurk1));
-      const ra = win(t, at(c, 1, 0.3), c.e(1), 0.3, 0.4);
+      const ra = win(t, at(c, 0, 0.3), c.e(0), 0.3, 0.4);
       for (let i = 0; i < 60; i++) {
         if (ra < 0.02) {
           setDot(rain, i, 0, -99, 0, 0.0001);
@@ -634,9 +633,9 @@ function oneScene(c) {
       const wt = track(wKeys, t);
       wm.p.group.visible = t > wKeys[0].t;
       place(wm.p.group, wt);
-      const dip = win(t, at(c, 2, 0.24), at(c, 2, 0.6), 0.3, 0.3);
+      const dip = win(t, at(c, 1, 0.24), at(c, 1, 0.6), 0.3, 0.3);
       // Line 6: she turns to us, drinks from the pot, then doubles over.
-      const tn = k(t, c.s(4) - 0.4, tDrink);
+      const tn = k(t, c.s(3) - 0.4, tDrink);
       wm.p.group.rotation.y = turn(Math.PI, 0.35, tn);
       const lift = k(t, tDrink, tDrink + 0.4) * (1 - k(t, tSick - 0.1, tSick + 0.2));
       const down = k(t, tSick, tSick + 0.5);
@@ -650,25 +649,22 @@ function oneScene(c) {
       man.group.visible = t > mKeys[0].t;
       place(man.group, mt);
       man.pose(mt.moving ? "Walk" : "Idle", t);
-      ws.grow(k(t, at(c, 2, 0.4), at(c, 2, 0.6)));
+      ws.grow(k(t, at(c, 1, 0.4), at(c, 1, 0.6)));
       const ct = track(cKeys, t);
       cw.group.visible = t > cKeys[0].t;
       place(cw.group, ct);
       cw.pose(t, ct.moving, Math.sin(t * 0.8) * 0.15);
-      splash(t, at(c, 2, 0.66), cw.group.position.x, WL_K, cw.group.position.z + 0.3, 0.6);
+      splash(t, at(c, 1, 0.66), cw.group.position.x, WL_K, cw.group.position.z + 0.3, 0.6);
       // 2D: "?" on line 2; the four uses on line 4; dirt; sick.
-      ui.draw.push((X) => {
-        bigText(X, "?", 540, 470, '220px "Pop"', "#ffd23c", win(t, at(c, 0, 0.2), c.e(0) + 0.2, 0.3, 0.3));
-      });
-      const e4 = c.e(2) + 0.3;
-      ui.label("drink", "குடிக்க", new V3(WP[0], 1.2, WP[2]), win(t, at(c, 2, 0.15), e4, 0.25, 0.2), "cool");
-      ui.label("bath", "குளிக்க", man.group.position.clone().add(new V3(0, 1.2, 0)), win(t, at(c, 2, 0.32), e4, 0.25, 0.2), "cool");
-      ui.label("wash", "துவைக்க", ws.group.position.clone().add(new V3(0, 0.4, 0)), win(t, at(c, 2, 0.48), e4, 0.25, 0.2), "cool");
-      ui.label("cow", "மாடு", cw.group.position.clone().add(new V3(0, 1.0, 0)), win(t, at(c, 2, 0.64), e4, 0.25, 0.2), "cool");
-      ui.label("dirt", "அழுக்கு!", new V3(KUL.x - 0.4, WL_K, KUL.z - 0.4), win(t, at(c, 3, 0.4), c.e(3) + 0.3, 0.25, 0.2), "hot");
-      ui.label("ache", "வயிறு வலி", new V3(WP[0] - 0.3, 0.75, WP[2]), win(t, tSick + 0.1, c.e(4) + 0.4, 0.25, 0.2), "hot");
-      ui.label("fever", "காய்ச்சல்", new V3(WP[0] + 0.6, 1.3, WP[2] + 0.2), win(t, at(c, 4, 0.6), c.e(4) + 0.4, 0.25, 0.2), "hot");
-      ui.draw.push((X) => cross(X, 540, 330, 150, win(t, at(c, 4, 0.5), c.e(4) + 0.4, 0.2, 0.2)));
+      const e4 = c.e(1) + 0.3;
+      ui.label("drink", "குடிக்க", new V3(WP[0], 1.2, WP[2]), win(t, at(c, 1, 0.15), e4, 0.25, 0.2), "cool");
+      ui.label("bath", "குளிக்க", man.group.position.clone().add(new V3(0, 1.2, 0)), win(t, at(c, 1, 0.32), e4, 0.25, 0.2), "cool");
+      ui.label("wash", "துவைக்க", ws.group.position.clone().add(new V3(0, 0.4, 0)), win(t, at(c, 1, 0.48), e4, 0.25, 0.2), "cool");
+      ui.label("cow", "மாடு", cw.group.position.clone().add(new V3(0, 1.0, 0)), win(t, at(c, 1, 0.64), e4, 0.25, 0.2), "cool");
+      ui.label("dirt", "அழுக்கு!", new V3(KUL.x - 0.4, WL_K, KUL.z - 0.4), win(t, at(c, 2, 0.4), c.e(2) + 0.3, 0.25, 0.2), "hot");
+      ui.label("ache", "வயிறு வலி", new V3(WP[0] - 0.3, 0.75, WP[2]), win(t, tSick + 0.1, c.e(3) + 0.4, 0.25, 0.2), "hot");
+      ui.label("fever", "காய்ச்சல்", new V3(WP[0] + 0.6, 1.3, WP[2] + 0.2), win(t, at(c, 3, 0.6), c.e(3) + 0.4, 0.25, 0.2), "hot");
+      ui.draw.push((X) => cross(X, 540, 330, 150, win(t, at(c, 3, 0.5), c.e(3) + 0.4, 0.2, 0.2)));
     },
   };
 }
@@ -689,17 +685,11 @@ function twoScene(c) {
   const man = bather(scene);
   const cw = cow(scene);
   const splash = splasher(scene, 10);
-  const splash2 = splasher(scene, 8);
   const T1 = tread(OOR, 1), T2 = tread(OOR, 2);
-  const PK = wm.p.duration("PickUp");
-  const POT0 = new V3(), HAND = new V3(), PW = new V3();
   const wKeys = [
     { t: c.s(1) - 0.2, p: [OOR.x + 3.6, 0, OOR.z + FH + 2.4] },
     { t: at(c, 1, 0.75), p: [OOR.x + 0.25, 0, OOR.z + OOR.R + 0.22] },
     { t: at(c, 1, 0.8), p: [OOR.x + 0.25, 0, OOR.z + OOR.R + 0.22], ry: Math.PI },
-    { t: c.s(6) - 0.1, p: [OOR.x + 0.25, 0, OOR.z + OOR.R + 0.22], ry: Math.PI },
-    { t: at(c, 6, 0.28), p: [OOR.x + 0.25, T2.y, OOR.z + T2.r + 0.05] },
-    { t: at(c, 6, 0.3), p: [OOR.x + 0.25, T2.y, OOR.z + T2.r + 0.05], ry: Math.PI },
   ];
   const STOP = [OOR.x + FH + 0.75, 0, OOR.z + 0.2];
   const cKeys = [
@@ -725,19 +715,13 @@ function twoScene(c) {
     { t: c.e(2), p: [2.2, 6.4, 10.2], l: [0.2, -0.4, 2.3] },
     { t: c.e(3), p: [6.0, 6.2, 9.4], l: [2.3, -0.3, 1.6] },
     { t: at(c, 4, 0.6), p: [4.6, 7.6, 5.0], l: [0.0, -0.6, -1.9] },
-    { t: c.e(5), p: [3.8, 10.4, 12.8], l: [0, -0.6, 0.6] },
-  ];
-  // Line 13: its own two-key move (eased, no overshoot) down to the woman at the water.
-  const keysB = [
-    { t: c.e(5), p: [3.8, 10.4, 12.8], l: [0, -0.6, 0.6] },
-    { t: at(c, 6, 0.15), p: [-5.0, 3.0, 3.4], l: [0.5, 0.0, 3.9] },
-    { t: at(c, 6, 0.42), p: [-3.6, 1.75, 1.9], l: [0.2, 0.05, 3.6] },
+    { t: c.e(5) + 0.4, p: [3.8, 10.4, 12.8], l: [0, -0.6, 0.6] },
   ];
   const tDig0 = at(c, 0, 0.15), tDig1 = at(c, 0, 0.55), tF0 = at(c, 0, 0.5), tF1 = at(c, 0, 0.92);
   return {
     scene,
     update(t) {
-      glide(t > c.e(5) ? keysB : keys, t, 38);
+      glide(keys, t, 38);
       kul.flow(t, 0.5);
       oor.flow(t);
       // Line 7: the new pond is dug and fills with clear water.
@@ -752,35 +736,12 @@ function twoScene(c) {
       fg(k(t, at(c, 3, 0.02), at(c, 3, 0.65)));
       // Line 11: washing clothes appear on the old pond's stone.
       ws.grow(k(t, at(c, 4, 0.35), at(c, 4, 0.6)));
-      // The woman: comes to the ooruni (line 8), steps down and dips her clay pot (line 13).
+      // The woman: comes to the ooruni with her clay pot (line 8).
       const wt = track(wKeys, t);
       wm.p.group.visible = t > wKeys[0].t;
       place(wm.p.group, wt);
-      const dip = win(t, at(c, 6, 0.32), c.e(6) + 0.6, 0.35, 0.3);
-      const pkT = Math.min(PK * 0.56, Math.max(0, t - at(c, 6, 0.32)) * 0.9);
-      if (dip > 0.001) wm.p.blend([["PickUp", pkT, dip], ["Idle", t, 1 - dip]]);
-      else wm.p.pose(wt.moving ? "Walk_Carry" : "Idle", t);
-      // The pot stays in her hands: midpoint of the hand bones, the pot hanging just below, mouth tipped forward.
-      POT0.set(0, 0.62 * wm.h, 0.28 * wm.h);
-      if (dip > 0.001) {
-        wm.p.group.updateMatrixWorld(true);
-        // The rig has no hand bones: a hand = lower-arm joint + the upper→lower arm vector (forearm ≈ upper arm).
-        const hs = wm.p.bones(/^(Upper|Lower)Arm[LR]$/);
-        if (hs.length === 4) {
-          HAND.set(0, 0, 0);
-          for (const sd of ["L", "R"]) {
-            const u = hs.find((b) => b.name === "UpperArm" + sd).p, l = hs.find((b) => b.name === "LowerArm" + sd).p;
-            HAND.add(l.clone().multiplyScalar(2).sub(u));
-          }
-          HAND.multiplyScalar(0.5);
-          wm.p.group.worldToLocal(HAND);
-          HAND.y -= 0.09 * wm.h;
-          wm.pot.position.lerpVectors(POT0, HAND, ease(dip));
-        } else wm.pot.position.copy(POT0);
-      } else wm.pot.position.copy(POT0);
-      wm.pot.rotation.x = 0.7 * ease(dip);
-      const pw = wm.pot.getWorldPosition(PW);
-      splash2(t, at(c, 6, 0.55), pw.x, WL_O, pw.z, 0.25);
+      wm.p.pose(wt.moving ? "Walk_Carry" : "Idle", t);
+      wm.pot.position.set(0, 0.62 * wm.h, 0.28 * wm.h);
       // The cow: tries the ooruni, the fence stops it (line 10), goes to the kulam (line 11).
       const ct = track(cKeys, t);
       cw.group.visible = t > cKeys[0].t;
@@ -808,7 +769,6 @@ function twoScene(c) {
       const e12 = c.e(5) + 0.3;
       ui.label("dirt", "அழுக்கு இங்கயே", new V3(KUL.x + 0.3, WL_K, KUL.z - 0.3), win(t, at(c, 5, 0.1), e12, 0.25, 0.2), "hot");
       ui.label("clean", "சுத்தமான தண்ணி", OW, win(t, at(c, 5, 0.5), e12, 0.25, 0.2), "good");
-      ui.label("pot", "மண் பானை", wm.pot.getWorldPosition(new V3()).add(new V3(0, 0.15, 0)), win(t, at(c, 6, 0.3), c.e(6) + 0.4, 0.25, 0.2), "");
       ui.draw.push((X, tt) => {
         cross(X, 540, 330, 140, win(t, at(c, 2, 0.1), e9, 0.2, 0.2));
         const p = screen(OW);

@@ -676,13 +676,10 @@ function carry(c) {
   wheel(0.4, 0.22, -0.98, 0.4, 3.25);
   wheel(0.4, 0.22, 0.98, 0.4, 3.25);
   for (let i = 0; i < 8; i++) tr.add(rbox(0.72, 0.34, 0.5, M.sack, ((i % 2) - 0.5) * 0.78, 1.15 + Math.floor(i / 4) * 0.33, 2.4 + (Math.floor(i / 2) % 2) * 0.62 + Math.floor(i / 4) * 0.3, null, { bevel: 0.12 }));
-  scene.add(tr);
-  const tS = c.s(1);
+  // scene.add(tr); (the tractor line is cut)
   const keys = [
     { t: c.s(0) - 0.5, p: [5, slope(15) + 3.6, 15], l: [0.2, slope(-6) + 1.0, -6] },
-    { t: c.e(0) + 0.2, p: [4, slope(12) + 3.4, 12], l: [0, slope(-9) + 1.0, -9] },
-    { t: tS - 0.1, p: [-3.2, slope(13) + 3.6, 13], l: [0.3, slope(-4) + 1.2, -4] },
-    { t: c.e(1) + 0.5, p: [-2.8, slope(10) + 3.4, 10], l: [0.2, slope(-8) + 1.2, -8] },
+    { t: c.e(0) + 0.5, p: [4, slope(12) + 3.4, 12], l: [0, slope(-9) + 1.0, -9] },
   ];
   return {
     scene,
@@ -692,19 +689,10 @@ function carry(c) {
       const za = -2 - lt * 0.95, zb = -4.6 - lt * 0.95;
       A.place(0.5, slope(za), za, Math.PI, lt);
       B.place(-0.45, slope(zb), zb, Math.PI, lt + 0.4);
-      const on = t < tS - 0.05;
-      A.visible(on);
-      B.visible(on);
+      A.visible(true);
+      B.visible(true);
       ui.label("st", "கருங்கல்", A.load.position.clone().add(new V3(0, 0.2, 0)), win(t, at(c, 0, 0.12), at(c, 0, 0.52), 0.25, 0.2), "");
       ui.label("bm", "மரம்", B.load.position.clone().add(new V3(0, 0.1, -1.1)), win(t, at(c, 0, 0.52), c.e(0), 0.25, 0.2), "good");
-      // Tractor crawls up the path from behind the camera.
-      tr.visible = !on;
-      const d = (t - tS) * 1.6;
-      const z = -1 - d;
-      tr.position.set(0.1, slope(z), z);
-      tr.rotation.x = Math.atan(0.14);
-      for (const w of wheels) w.rotation.x = -d / w.userData.r;
-      ui.label("tr", "இன்னைக்கு", new V3(0.1, slope(z) + 2.3, z - 0.6), win(t, at(c, 1, 0.2), c.e(1) + 0.4, 0.3, 0.3), "cool");
     },
   };
 }
@@ -899,15 +887,12 @@ function metalScene(c) {
   for (const m of [P.flag, P.lampGroup, P.doorGlow]) m.visible = false;
   show(P.frame, false);
   const tC0 = at(c, 0, 0.08), tC1 = at(c, 0, 0.7);
-  const tS0 = at(c, 1, 0.15), tS1 = at(c, 1, 0.75);
-  const tG0 = at(c, 2, 0.05), tG1 = at(c, 2, 0.5);
+  const tG0 = at(c, 1, 0.05), tG1 = at(c, 1, 0.5);
   const keys = [
     { t: c.s(0) - 0.5, p: [12, 12, 12], l: [0, 8.8, ZC] },
     { t: c.e(0), p: [10, 11.5, 10], l: [0, 8.9, ZC] },
-    { t: c.s(1) + 0.2, p: [7, 3.6, 17], l: [0, 2.4, 4] },
-    { t: c.e(1), p: [6, 3.2, 15.5], l: [0, 2.5, 4] },
-    { t: c.s(2) + 0.3, p: [14, 9, 16], l: [0, 7.6, ZC] },
-    { t: c.e(2) + 0.5, p: [15, 7, 21], l: [0, 6.8, ZC + 1] },
+    { t: c.s(1) + 0.3, p: [14, 9, 16], l: [0, 7.6, ZC] },
+    { t: c.e(1) + 0.5, p: [15, 7, 21], l: [0, 6.8, ZC + 1] },
   ];
   return {
     scene,
@@ -918,13 +903,11 @@ function metalScene(c) {
       const gDone = t > tG1;
       P.ridge.visible = gDone;
       show(P.finials, gDone);
-      P.cov.forEach((cv, i) => cv.forEach((m) => (m.visible = t > tS0 + (i / 18) * (tS1 - tS0))));
+      P.cov.forEach((cv, i) => cv.forEach((m) => (m.visible = t > c.s(1) - 0.3 + i * 0.03)));
       ui.label("cu", "செம்பு தகடு", new V3(EX * 0.45, YE + RH * 0.45, ZC + EZ * 0.55), win(t, at(c, 0, 0.3), c.e(0) + 0.2, 0.3, 0.3), "hot");
-      ui.label("pl", "ஐம்பொன்", new V3(0.6, 1.0, 6.9), win(t, at(c, 1, 0.4), c.e(1) + 0.2, 0.3, 0.3), "");
-      ui.label("au", "தங்கம்", new V3(EX * 0.35, YE + RH * 0.4, ZC + EZ * 0.55), win(t, at(c, 2, 0.5), c.e(2) + 0.4, 0.3, 0.3), "");
+      ui.label("au", "தங்கம்", new V3(EX * 0.35, YE + RH * 0.4, ZC + EZ * 0.55), win(t, at(c, 1, 0.5), c.e(1) + 0.4, 0.3, 0.3), "");
       ui.draw.push((X, tt) => {
-        bigText(X, "1985", 540, 400, '150px "Pop"', "#ffd23c", win(t, c.s(1), c.e(1) + 0.3, 0.3, 0.2));
-        const a = win(t, c.s(2), c.e(2) + 0.5, 0.3, 0.2);
+        const a = win(t, c.s(1), c.e(1) + 0.5, 0.3, 0.2);
         bigText(X, "1998", 540, 400, '150px "Pop"', "#ffd23c", a);
         const q = screen(new V3(0, YE + RH * 0.5, ZC + 2));
         sparkles(X, q.x, q.y, 300, a * k(t, tG1 - 0.2, tG1 + 0.3), tt, 9, 5);
