@@ -794,7 +794,7 @@ function end(c) {
     update(t) {
       glide(keys, t, 36);
       flame.scale.set(1, 1 + 0.15 * Math.sin(t * 13), 1);
-      ui.label("broken", "உடைஞ்ச அச்சு", new V3(0.56, 0.2, 0.46), win(t, at(c, 0, 0.1), c.e(0) + 0.1, 0.25, 0.25), "cool");
+      ui.label("broken", "உடைஞ்ச அச்சு", new V3(0.56, 0.2, 0.46), win(t, at(c, 0, 0.1), at(c, 0, 0.5), 0.25, 0.2), "cool");
       ui.label("one", "ஒன்னே ஒன்னு!", new V3(0, 1.2, 0.02), win(t, at(c, 0, 0.5), c.e(0) + 0.2, 0.25, 0.25), "good");
       ui.label("chola", "சோழர் காலம் • 1,000 வருஷம்", new V3(0, 1.2, 0.02), win(t, at(c, 1, 0.1), c.e(1) + 0.2, 0.25, 0.25), "");
       const a = win(t, at(c, 2, 0.25), c.e(2) + 0.6, 0.25, 0.3);

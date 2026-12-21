@@ -738,7 +738,7 @@ function build(c) {
       drops.instanceMatrix.needsUpdate = true;
       w.setWater(lerp(BED - 0.01, WL, k(t, tR0 + 0.2, tF1)), t);
       w.setChannel(0, t);
-      ui.label("field", "வயல்", new V3(XO + 3.6, FLD + 0.2, 2.4), win(t, at(c, 0, 0.15), c.e(1) + 0.4, 0.25, 0.2), "good");
+      ui.label("field", "வயல்", new V3(XO + 3.6, FLD + 0.2, 2.4), win(t, at(c, 0, 0.15), at(c, 1, 0.3), 0.25, 0.2), "good");
       ui.label("bund", "மண் கரை", new V3(0, CREST, 3.5), win(t, tB1, c.e(1) + 0.4, 0.25, 0.2));
       ui.label("eri", "ஏரி", new V3(-5.5, WL, 2.0), win(t, at(c, 1, 0.8), c.e(1) + 0.4, 0.25, 0.2), "cool");
       ui.draw.push((X) => bigText(X, "?", 540, 470, '200px "Pop"', "#ffd23c", win(t, at(c, 0, 0.25), c.e(0) + 0.1, 0.25, 0.25)));
