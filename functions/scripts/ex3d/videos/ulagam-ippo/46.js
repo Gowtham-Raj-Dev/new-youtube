@@ -440,7 +440,7 @@ function wax(c) {
       const la = win(t, at(c, 0, 0.05), tPour - 0.3, 0.25, 0.25);
       ui.label("cake", "தேன் மெழுகு", CAKE.clone().add(new V3(0, 0.03, 0)), la, "");
       ui.label("resin", "குங்கிலியம்", new V3(-0.45, 0.78, 0.22), win(t, at(c, 0, 0.15), tPour - 0.2, 0.25, 0.25), "good");
-      ui.label("oil", "எண்ணெய்", CUP.clone().add(new V3(0, 0.05, 0)), win(t, at(c, 0, 0.25), tPour, 0.25, 0.25), "cool");
+      ui.label("oil", "எண்ணெய்", CUP.clone().add(new V3(0.04, 0.075, 0)), win(t, at(c, 0, 0.25), tPour, 0.25, 0.25), "cool");
       ui.label("melt", "மெழுகு கலவை", new V3(POT.x, POT.y + 0.22, POT.z), win(t, tPour + 0.9, c.e(0) + 0.3, 0.25, 0.25), "hot");
       // Line 4: the idol appears from the bottom up (carved), a wooden tool at the line.
       const r = k(t, tC0, tC1);
