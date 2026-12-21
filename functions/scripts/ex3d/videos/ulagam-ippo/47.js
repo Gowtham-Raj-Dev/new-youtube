@@ -802,8 +802,6 @@ function stack(c) {
         cross(X, 540, 470, 120, a1);
       });
       ui.label("lk", "பூட்டு", new V3(lastX - BW / 2 + 0.1, lastY + 0.05, BD / 2), win(t, at(c, 0, 0.15), tD1 + 0.1, 0.25, 0.15), "good");
-      const a2 = win(t, tD1, c.e(0) + 0.3, 0.15, 0.2);
-      ui.draw.push((X) => tick(X, 540, 470, 120, a2 * (1 - a1 * 0) * (t > tD1 ? 1 : 0)));
     },
   };
 }
@@ -971,8 +969,8 @@ export const THUMB = {
   y: 130,
   centerY: 420,
   lines: [
-    { text: "Crane இல்லாம 200 அடி", kind: "ink", size: 92 },
-    { text: "எப்படி <em>கட்டினாங்க?</em>", kind: "banner", size: 96 },
+    { text: "தஞ்சை பெரிய கோயில்", kind: "ink", size: 92 },
+    { text: "<em>எப்படி</em> கட்டினாங்க?", kind: "banner", size: 96 },
     { text: "வாங்க <em>பாக்கலாம்</em>", kind: "banner", size: 72, y: 0, color: "#0b1d4a", stroke: "#030a1f", tilt: 0.025 },
   ],
 };

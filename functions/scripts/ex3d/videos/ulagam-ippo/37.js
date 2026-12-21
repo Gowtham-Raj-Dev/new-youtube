@@ -763,7 +763,7 @@ function sink(c) {
         ui.label("new", "புது வளையம்", new V3(-RO, r.position.y + RH, 0), win(t, place(newest)[0] + 0.1, Math.min(place(newest)[1] + 1.1, c.e(2)), 0.2, 0.2), "good");
       }
       ui.label("push", "மணல் தள்ளுது", new V3(-0.95, -0.5, 0), win(t, at(c, 3, 0.1), c.e(3) + 0.2, 0.25, 0.2), "hot");
-      ui.label("hold", "வளையம் தாங்குது", new V3(RO, -1.6, 0), win(t, at(c, 3, 0.45), c.e(3) + 0.2, 0.25, 0.2), "good");
+      ui.label("hold", "வளையம் தாங்குது", new V3(RO, -1.85, 0), win(t, at(c, 3, 0.45), c.e(3) + 0.2, 0.25, 0.2), "good");
       ui.label("lock", "பூட்டு", JOINT.clone().add(new V3(0.02, 0.03, 0)), win(t, at(c, 4, 0.45), c.e(4) + 0.1, 0.25, 0.15), "good");
       ui.label("spring", "ஊத்து தண்ணி", new V3(0.25, -2.6, 0), win(t, at(c, 5, 0.3), c.e(5) + 0.4, 0.25, 0.2), "cool");
       ui.draw.push((X, tt) => {

@@ -506,8 +506,7 @@ function valley(c) {
   ];
   const tHill = at(c, 1, 0.45);
   const nameP = new V3(-6, 2, 10);
-  const pambaP = (() => { const q = pathAt(2); return new V3(q.x, q.y + 1, q.z); })();
-  const neeliP = (() => { const q = pathAt(PLEN * 0.45); return new V3(q.x, q.y + 1, q.z); })();
+  const neeliP = (() => { const q = pathAt(PLEN * 0.45); return new V3(q.x + 9, q.y + 1, q.z); })(); // right of the traced path
   const peaks = HILLS.map((h) => new V3(h.x, hAt(h.x, h.z) + 3, h.z));
   const tr0 = c.s(2) + 0.2, tr1 = at(c, 2, 0.85);
   return {
@@ -571,7 +570,7 @@ function valley(c) {
           cross(X, 540, 430, 140, ar);
         }
       });
-      ui.label("pamba", "பம்பா ஆறு", pambaP, win(t, c.s(2) - 0.1, c.e(2) + 0.2, 0.3, 0.3), "cool");
+      // No Pamba tag: the river sits behind the captions here, and the caption already names it.
       ui.label("neeli", "நீலிமலை", neeliP, win(t, at(c, 2, 0.35), c.e(3) + 0.2, 0.3, 0.3), "");
     },
   };
