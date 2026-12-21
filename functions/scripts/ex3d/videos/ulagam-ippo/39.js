@@ -709,10 +709,9 @@ function build(c) {
   drops.castShadow = false;
   const keys = [
     { t: c.s(0) - 0.4, p: [XF1 + 5.5, 5.6, 6.5], l: [-1.0, -0.6, -0.5] },
-    { t: c.e(0), p: [XF1 + 4.6, 4.9, 5.6], l: [-1.6, -0.4, -0.6] },
-    { t: c.e(1) + 0.4, p: [XF1 + 3.4, 4.4, 5.0], l: [-3.0, -0.1, -0.8] },
+    { t: c.e(0) + 0.4, p: [XF1 + 3.4, 4.4, 5.0], l: [-3.0, -0.1, -0.8] },
   ];
-  const tB0 = at(c, 1, 0.02), tB1 = at(c, 1, 0.42), tR0 = at(c, 1, 0.45), tF1 = c.e(1) + 0.2;
+  const tB0 = at(c, 0, 0.02), tB1 = at(c, 0, 0.42), tR0 = at(c, 0, 0.45), tF1 = c.e(0) + 0.2;
   return {
     scene,
     update(t) {
@@ -738,10 +737,9 @@ function build(c) {
       drops.instanceMatrix.needsUpdate = true;
       w.setWater(lerp(BED - 0.01, WL, k(t, tR0 + 0.2, tF1)), t);
       w.setChannel(0, t);
-      ui.label("field", "வயல்", new V3(XO + 3.6, FLD + 0.2, 2.4), win(t, at(c, 0, 0.15), at(c, 1, 0.3), 0.25, 0.2), "good");
-      ui.label("bund", "மண் கரை", new V3(0, CREST, 3.5), win(t, tB1, c.e(1) + 0.4, 0.25, 0.2));
-      ui.label("eri", "ஏரி", new V3(-5.5, WL, 2.0), win(t, at(c, 1, 0.8), c.e(1) + 0.4, 0.25, 0.2), "cool");
-      ui.draw.push((X) => bigText(X, "?", 540, 470, '200px "Pop"', "#ffd23c", win(t, at(c, 0, 0.25), c.e(0) + 0.1, 0.25, 0.25)));
+      ui.label("field", "வயல்", new V3(XO + 3.6, FLD + 0.2, 2.4), win(t, at(c, 0, 0.02), at(c, 0, 0.4), 0.25, 0.2), "good");
+      ui.label("bund", "மண் கரை", new V3(0, CREST, 3.5), win(t, tB1, c.e(0) + 0.4, 0.25, 0.2));
+      ui.label("eri", "ஏரி", new V3(-5.5, WL, 2.0), win(t, at(c, 0, 0.8), c.e(0) + 0.4, 0.25, 0.2), "cool");
     },
   };
 }

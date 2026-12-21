@@ -552,15 +552,14 @@ function dig(c) {
   kid.group.rotation.y = 0.9;
   scene.add(kid.group);
   const keys = [
-    { t: c.s(0) - 0.4, p: [3.4, 2.6, 7.8], l: [0, 0.1, -1.4] },
-    { t: c.e(0), p: [2.3, 1.5, 6.0], l: [0, -0.1, -0.7] },
-    { t: at(c, 1, 0.55), p: [1.4, 0.8, 6.0], l: [0, -0.5, -0.4] },
-    { t: c.e(1), p: [1.3, 0.75, 5.9], l: [0, -0.5, -0.4] },
-    { t: at(c, 2, 0.5), p: [1.1, 0.95, 6.1], l: [0, -0.32, -0.4] },
-    { t: c.e(3) + 0.4, p: [0.9, 0.8, 5.8], l: [0, -0.3, -0.4] },
+    { t: c.s(0) - 0.4, p: [3.0, 2.2, 7.2], l: [0, 0.05, -1.2] },
+    { t: at(c, 0, 0.55), p: [1.4, 0.8, 6.0], l: [0, -0.5, -0.4] },
+    { t: c.e(0), p: [1.3, 0.75, 5.9], l: [0, -0.5, -0.4] },
+    { t: at(c, 1, 0.5), p: [1.1, 0.95, 6.1], l: [0, -0.32, -0.4] },
+    { t: c.e(2) + 0.4, p: [0.9, 0.8, 5.8], l: [0, -0.3, -0.4] },
   ];
-  const tD0 = at(c, 2, 0.1), tD1 = at(c, 2, 0.95), DEEP = -1.45;
-  const tC0 = at(c, 3, 0.08), tC1 = at(c, 3, 0.7), SHALLOW = -0.32;
+  const tD0 = at(c, 1, 0.1), tD1 = at(c, 1, 0.95), DEEP = -1.45;
+  const tC0 = at(c, 2, 0.08), tC1 = at(c, 2, 0.7), SHALLOW = -0.32;
   return {
     scene,
     update(t) {
@@ -578,7 +577,7 @@ function dig(c) {
         digging
           ? [["PickUp", 0.55 + 0.25 * Math.sin(t * 4.5), 0.85], ["Idle", t, 0.15]]
           : t > tC0
-            ? [["RecieveHit", Math.min(t - tC0, 0.9), 0.6 * (1 - k(t, c.e(3) - 0.3, c.e(3) + 0.3))], ["Idle", t, 1 - 0.6 * (1 - k(t, c.e(3) - 0.3, c.e(3) + 0.3))]]
+            ? [["RecieveHit", Math.min(t - tC0, 0.9), 0.6 * (1 - k(t, c.e(2) - 0.3, c.e(2) + 0.3))], ["Idle", t, 1 - 0.6 * (1 - k(t, c.e(2) - 0.3, c.e(2) + 0.3))]]
             : [["Idle", t, 1]],
       );
       // Chunks: shown on the wall once the pit is deep, then slide down into the pit.
@@ -607,15 +606,14 @@ function dig(c) {
         setDot(fallG, i, Math.sin(ang) * lerp(r0, r1, u), lerp(y0, top, u * u), Math.cos(ang) * lerp(r0, r1, u), on ? 1 : 0.0001);
       }
       fallG.instanceMatrix.needsUpdate = true;
-      ui.label("here", "கிணறு இங்க!", new V3(0, 0.05, -0.2), win(t, at(c, 0, 0.4), c.e(0) + 0.3, 0.25, 0.2), "good");
-      ui.label("sand", "மணல்", new V3(0.95, -0.75, 0), win(t, at(c, 1, 0.45), c.e(1) + 0.3, 0.25, 0.2));
-      ui.label("river", "வைகை ஆறு", new V3(-1.2, 0.05, -13), win(t, at(c, 1, 0.1), at(c, 1, 0.75), 0.25, 0.2), "cool");
-      ui.label("pit", "குழி", new V3(0.2, top + 0.05, -0.1), win(t, at(c, 2, 0.35), c.e(2) + 0.2, 0.25, 0.2), "cool");
-      ui.label("slide", "மணல் சரியுது!", new V3(0.3, -0.45, -0.25), win(t, at(c, 3, 0.15), c.e(3) + 0.4, 0.2, 0.2), "hot");
+      ui.label("sand", "மணல்", new V3(0.95, -0.75, 0), win(t, at(c, 0, 0.45), c.e(0) + 0.3, 0.25, 0.2));
+      ui.label("river", "வைகை ஆறு", new V3(-1.2, 0.05, -13), win(t, at(c, 0, 0.1), at(c, 0, 0.75), 0.25, 0.2), "cool");
+      ui.label("pit", "குழி", new V3(0.2, top + 0.05, -0.1), win(t, at(c, 1, 0.35), c.e(1) + 0.2, 0.25, 0.2), "cool");
+      ui.label("slide", "மணல் சரியுது!", new V3(0.3, -0.45, -0.25), win(t, at(c, 2, 0.15), c.e(2) + 0.4, 0.2, 0.2), "hot");
       ui.draw.push((X) => {
         const p = screen(new V3(R + 0.25, -0.15, 0)), q = screen(new V3(R + 0.25, DEEP + 0.15, 0));
-        arrow(X, p.x, p.y, Math.atan2(q.y - p.y, q.x - p.x), Math.max(140, Math.hypot(q.x - p.x, q.y - p.y)), win(t, at(c, 2, 0.3), c.e(2) + 0.1, 0.25, 0.2), "#ffffff", 30);
-        cross(X, 540, 400, 150, win(t, at(c, 3, 0.45), c.e(3) + 0.4, 0.15, 0.2));
+        arrow(X, p.x, p.y, Math.atan2(q.y - p.y, q.x - p.x), Math.max(140, Math.hypot(q.x - p.x, q.y - p.y)), win(t, at(c, 1, 0.3), c.e(1) + 0.1, 0.25, 0.2), "#ffffff", 30);
+        cross(X, 540, 400, 150, win(t, at(c, 2, 0.45), c.e(2) + 0.4, 0.15, 0.2));
       });
     },
   };

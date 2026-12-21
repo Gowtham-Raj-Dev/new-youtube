@@ -831,16 +831,16 @@ function carve(c) {
   const set = carveSet(scene);
   // Cut height over time.
   const Y = [
-    [at(c, 2, 0.35), TOP],
-    [c.e(2), 9.2],
-    [at(c, 3, 0.1), 9.2],
-    [c.e(3), 4.6],
-    [at(c, 4, 0.2), 4.6],
-    [at(c, 4, 0.9), HOOK_YC],
-    [at(c, 5, 0.05), HOOK_YC],
-    [c.e(5), 2.3],
-    [at(c, 7, 0.05), 2.3],
-    [at(c, 7, 0.8), 0],
+    [at(c, 1, 0.35), TOP],
+    [c.e(1), 9.2],
+    [at(c, 2, 0.1), 9.2],
+    [c.e(2), 4.6],
+    [at(c, 3, 0.2), 4.6],
+    [at(c, 3, 0.9), HOOK_YC],
+    [at(c, 4, 0.05), HOOK_YC],
+    [c.e(4), 2.3],
+    [at(c, 6, 0.05), 2.3],
+    [at(c, 6, 0.8), 0],
   ];
   const ycAt = (t) => {
     if (t <= Y[0][0]) return Y[0][1];
@@ -848,19 +848,18 @@ function carve(c) {
     return Y[Y.length - 1][1];
   };
   const keys = [
-    { t: c.s(0) - 0.4, p: [21, 3.2, 38], l: [0, 6.2, 0] },
-    { t: c.e(0), p: [18, 3.4, 33], l: [0, 6.4, 0] },
-    { t: c.e(1), p: [14.5, 4.2, 28], l: [0, 6.4, 0] },
-    { t: at(c, 2, 0.5), p: [13, 14.5, 26], l: [0, 9.6, 0] },
-    { t: c.e(2), p: [12.5, 14, 25], l: [0, 9.4, 0] },
-    { t: c.e(3), p: [15, 7.5, 27], l: [0, 6.2, 0] },
-    { t: at(c, 4, 0.5), p: [15, 8.0, 25], l: [0, 6.6, 1] },
-    { t: c.e(4), p: [14.5, 7.8, 24.5], l: [0, 6.4, 1] },
-    { t: at(c, 5, 0.4), p: [14.5, 3.6, 22], l: [0, 3.8, 1] },
-    { t: c.e(5), p: [14, 3.4, 21], l: [0, 3.5, 1] },
-    { t: at(c, 6, 0.5), p: [5.2, 2.6, 12.5], l: [2.2, 2.4, 3.5] },
-    { t: c.e(6), p: [5.0, 2.5, 12.0], l: [2.2, 2.4, 3.5] },
-    { t: c.e(7) + 0.5, p: [17, 2.2, 31], l: [0, 6.0, 0] },
+    { t: c.s(0) - 0.4, p: [18.5, 3.4, 34], l: [0, 6.3, 0] },
+    { t: c.e(0), p: [14.5, 4.2, 28], l: [0, 6.4, 0] },
+    { t: at(c, 1, 0.5), p: [13, 14.5, 26], l: [0, 9.6, 0] },
+    { t: c.e(1), p: [12.5, 14, 25], l: [0, 9.4, 0] },
+    { t: c.e(2), p: [15, 7.5, 27], l: [0, 6.2, 0] },
+    { t: at(c, 3, 0.5), p: [15, 8.0, 25], l: [0, 6.6, 1] },
+    { t: c.e(3), p: [14.5, 7.8, 24.5], l: [0, 6.4, 1] },
+    { t: at(c, 4, 0.4), p: [14.5, 3.6, 22], l: [0, 3.8, 1] },
+    { t: c.e(4), p: [14, 3.4, 21], l: [0, 3.5, 1] },
+    { t: at(c, 5, 0.5), p: [5.2, 2.6, 12.5], l: [2.2, 2.4, 3.5] },
+    { t: c.e(5), p: [5.0, 2.5, 12.0], l: [2.2, 2.4, 3.5] },
+    { t: c.e(6) + 0.5, p: [17, 2.2, 31], l: [0, 6.0, 0] },
   ];
   const tops = new V3(0, 10.95, 0);
   const crackP = new V3(3.0, 2.6, 3.92);
@@ -869,39 +868,39 @@ function carve(c) {
     update(t) {
       glide(keys, t, 38);
       const yc = ycAt(t);
-      const xray = win(t, at(c, 1, 0.2), at(c, 2, 0.15), 0.45, 0.4);
-      const working = (t > at(c, 2, 0.35) && t < at(c, 7, 0.8));
+      const xray = win(t, at(c, 0, 0.2), at(c, 1, 0.15), 0.45, 0.4);
+      const working = (t > at(c, 1, 0.35) && t < at(c, 6, 0.8));
       set.set(t, yc, {
         xray,
-        work: working && !(t > c.s(6) && t < c.e(6)),
-        men: t > at(c, 2, 0.3) ? 1 : 0,
-        fallA: t > c.s(5) && t < c.e(5) + 0.2 ? 1 : 0,
-        scaf: win(t, at(c, 4, 0.45), c.e(4) + 0.2, 0.3, 0.3),
+        work: working && !(t > c.s(5) && t < c.e(5)),
+        men: t > at(c, 1, 0.3) ? 1 : 0,
+        fallA: t > c.s(4) && t < c.e(4) + 0.2 ? 1 : 0,
+        scaf: win(t, at(c, 3, 0.45), c.e(3) + 0.2, 0.3, 0.3),
       });
       // Labels.
-      ui.label("rock", "கருங்கல் பாறை", new V3(-2.5, 9.5, 3.5), win(t, at(c, 0, 0.35), at(c, 1, 0.25), 0.25, 0.2), "");
-      ui.label("in", "கோயில் உள்ள!", new V3(0, 7.5, 3), win(t, at(c, 1, 0.45), at(c, 2, 0.1), 0.25, 0.2), "good");
-      ui.label("top", "உச்சி", tops, win(t, at(c, 2, 0.1), at(c, 2, 0.55), 0.2, 0.2), "hot");
-      ui.label("roof", "கூரை முதல்ல", new V3(0, 10.4, 1.4), win(t, at(c, 2, 0.7), c.e(2) + 0.2, 0.25, 0.2), "good");
-      ui.label("plat", "வெட்டாத பாறை = மேடை", new V3(-3.6, yc + 0.05, 3.4), win(t, at(c, 4, 0.05), at(c, 4, 0.5), 0.25, 0.2), "good");
-      ui.label("scaf", "சாரம்?", new V3(4.75, 11.6, 4.75), win(t, at(c, 4, 0.5), c.e(4) + 0.2, 0.25, 0.2), "hot");
-      ui.label("chips", "உடைச்ச கல்", new V3(2.5, 0.4, 7.6), win(t, at(c, 5, 0.3), c.e(5) + 0.2, 0.25, 0.2), "");
+      ui.label("rock", "கருங்கல் பாறை", new V3(-2.5, 9.5, 3.5), win(t, at(c, 0, 0.02), at(c, 0, 0.38), 0.25, 0.2), "");
+      ui.label("in", "கோயில் உள்ள!", new V3(0, 7.5, 3), win(t, at(c, 0, 0.45), at(c, 1, 0.1), 0.25, 0.2), "good");
+      ui.label("top", "உச்சி", tops, win(t, at(c, 1, 0.1), at(c, 1, 0.55), 0.2, 0.2), "hot");
+      ui.label("roof", "கூரை முதல்ல", new V3(0, 10.4, 1.4), win(t, at(c, 1, 0.7), c.e(1) + 0.2, 0.25, 0.2), "good");
+      ui.label("plat", "வெட்டாத பாறை = மேடை", new V3(-3.6, yc + 0.05, 3.4), win(t, at(c, 3, 0.05), at(c, 3, 0.5), 0.25, 0.2), "good");
+      ui.label("scaf", "சாரம்?", new V3(4.75, 11.6, 4.75), win(t, at(c, 3, 0.5), c.e(3) + 0.2, 0.25, 0.2), "hot");
+      ui.label("chips", "உடைச்ச கல்", new V3(2.5, 0.4, 7.6), win(t, at(c, 4, 0.3), c.e(4) + 0.2, 0.25, 0.2), "");
       ui.draw.push((X, tt) => {
         // Line 6: a ring on the top point.
         const p = screen(tops);
-        ring(X, p, 110, win(t, at(c, 2, 0.05), at(c, 2, 0.5), 0.2, 0.2));
+        ring(X, p, 110, win(t, at(c, 1, 0.05), at(c, 1, 0.5), 0.2, 0.2));
         // Line 7: down arrow along the right side.
-        const ad = win(t, c.s(3), c.e(3) + 0.2, 0.25, 0.25);
+        const ad = win(t, c.s(2), c.e(2) + 0.2, 0.25, 0.25);
         if (ad > 0.003) {
           const a0 = screen(new V3(5.5, 10, 2)), a1 = screen(new V3(5.5, 4.8, 2));
           arrow(X, Math.min(940, a0.x + 40), a0.y, Math.PI / 2, Math.max(160, a1.y - a0.y), ad, "#ffd23c", 34);
         }
         // Line 8: no scaffolding (cross), the rock as the floor (tick).
-        cross(X, 540, 430, 150, win(t, at(c, 4, 0.6), c.e(4) + 0.2, 0.15, 0.25));
+        cross(X, 540, 430, 150, win(t, at(c, 3, 0.6), c.e(3) + 0.2, 0.15, 0.25));
         // Line 9: the finished top is safe.
-        tick(X, 540, 430, 130, win(t, at(c, 5, 0.55), c.e(5) + 0.2, 0.15, 0.25));
+        tick(X, 540, 430, 130, win(t, at(c, 4, 0.55), c.e(4) + 0.2, 0.15, 0.25));
         // Line 10: a crack on a corner block + a cross.
-        const ac = win(t, at(c, 6, 0.3), c.e(6) + 0.2, 0.15, 0.25);
+        const ac = win(t, at(c, 5, 0.3), c.e(5) + 0.2, 0.15, 0.25);
         if (ac > 0.003) {
           const q = screen(crackP);
           X.save();
@@ -916,10 +915,10 @@ function carve(c) {
             X.stroke();
           }
           X.restore();
-          cross(X, 540, 430, 150, win(t, at(c, 6, 0.55), c.e(6) + 0.2, 0.15, 0.25));
+          cross(X, 540, 430, 150, win(t, at(c, 5, 0.55), c.e(5) + 0.2, 0.15, 0.25));
         }
         // Line 11: done.
-        const a11 = win(t, at(c, 7, 0.75), c.e(7) + 0.6, 0.2, 0.3);
+        const a11 = win(t, at(c, 6, 0.75), c.e(6) + 0.6, 0.2, 0.3);
         if (a11 > 0.003) {
           tick(X, 540, 420, 140, a11);
           const m = screen(new V3(0, 5.5, 0));

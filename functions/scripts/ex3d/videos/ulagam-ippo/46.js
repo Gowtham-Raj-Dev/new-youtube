@@ -400,18 +400,17 @@ function wax(c) {
   scene.add(runner);
   const tool = mesh(new THREE.CylinderGeometry(0.004, 0.006, 0.16, 8).rotateZ(1.1), M.table);
   scene.add(tool);
-  const tPour = at(c, 1, 0.62);
-  const tC0 = at(c, 2, 0.1), tC1 = at(c, 2, 0.85);
-  const tR0 = at(c, 3, 0.15), tR1 = at(c, 3, 0.5);
+  const tPour = at(c, 0, 0.62);
+  const tC0 = at(c, 1, 0.1), tC1 = at(c, 1, 0.85);
+  const tR0 = at(c, 2, 0.15), tR1 = at(c, 2, 0.5);
   const keys = [
-    { t: c.s(0) - 0.5, p: [0.5, 1.5, 2.7], l: [-0.22, 0.98, 0] },
-    { t: c.e(0), p: [0.2, 1.4, 2.2], l: [-0.3, 0.92, 0] },
-    { t: at(c, 1, 0.5), p: [-0.3, 1.25, 1.3], l: [-0.45, 0.82, 0.05] },
-    { t: c.e(1) + 0.2, p: [-0.22, 1.27, 1.35], l: [-0.4, 0.84, 0] },
-    { t: at(c, 2, 0.45), p: [0.28, 1.28, 1.7], l: [0, 1.13, 0] },
-    { t: c.e(2), p: [0.3, 1.25, 1.6], l: [0, 1.12, 0] },
-    { t: at(c, 3, 0.5), p: [0.42, 1.12, 1.8], l: [0, 1.02, 0] },
-    { t: c.e(3) + 0.5, p: [0.45, 1.15, 1.9], l: [0, 1.06, 0] },
+    { t: c.s(0) - 0.5, p: [0.1, 1.38, 2.0], l: [-0.32, 0.9, 0] },
+    { t: at(c, 0, 0.5), p: [-0.3, 1.25, 1.3], l: [-0.45, 0.82, 0.05] },
+    { t: c.e(0) + 0.2, p: [-0.22, 1.27, 1.35], l: [-0.4, 0.84, 0] },
+    { t: at(c, 1, 0.45), p: [0.28, 1.28, 1.7], l: [0, 1.13, 0] },
+    { t: c.e(1), p: [0.3, 1.25, 1.6], l: [0, 1.12, 0] },
+    { t: at(c, 2, 0.5), p: [0.42, 1.12, 1.8], l: [0, 1.02, 0] },
+    { t: c.e(2) + 0.5, p: [0.45, 1.15, 1.9], l: [0, 1.06, 0] },
   ];
   return {
     scene,
@@ -438,25 +437,25 @@ function wax(c) {
       cup.rotation.z = Math.sin(k(t, tPour + 0.1, tPour + 0.7) * Math.PI) * 0.9;
       melt.visible = m > 0.01;
       melt.position.set(POT.x, POT.y + 0.07 + 0.02 + 0.07 * m, POT.z);
-      const la = win(t, at(c, 1, 0.05), tPour - 0.3, 0.25, 0.25);
+      const la = win(t, at(c, 0, 0.05), tPour - 0.3, 0.25, 0.25);
       ui.label("cake", "தேன் மெழுகு", CAKE.clone().add(new V3(0, 0.03, 0)), la, "");
-      ui.label("resin", "குங்கிலியம்", new V3(-0.45, 0.78, 0.22), win(t, at(c, 1, 0.15), tPour - 0.2, 0.25, 0.25), "good");
-      ui.label("oil", "எண்ணெய்", CUP.clone().add(new V3(0, 0.05, 0)), win(t, at(c, 1, 0.25), tPour, 0.25, 0.25), "cool");
-      ui.label("melt", "மெழுகு கலவை", new V3(POT.x, POT.y + 0.22, POT.z), win(t, tPour + 0.9, c.e(1) + 0.3, 0.25, 0.25), "hot");
+      ui.label("resin", "குங்கிலியம்", new V3(-0.45, 0.78, 0.22), win(t, at(c, 0, 0.15), tPour - 0.2, 0.25, 0.25), "good");
+      ui.label("oil", "எண்ணெய்", CUP.clone().add(new V3(0, 0.05, 0)), win(t, at(c, 0, 0.25), tPour, 0.25, 0.25), "cool");
+      ui.label("melt", "மெழுகு கலவை", new V3(POT.x, POT.y + 0.22, POT.z), win(t, tPour + 0.9, c.e(0) + 0.3, 0.25, 0.25), "hot");
       // Line 4: the idol appears from the bottom up (carved), a wooden tool at the line.
       const r = k(t, tC0, tC1);
       reveal.constant = FIG_Y - 0.002 + (FIG_TOP + 0.01) * r;
       fig.visible = r > 0.005;
       tool.visible = r > 0.005 && r < 0.995;
       tool.position.set(0.09 + Math.sin(t * 9) * 0.01, reveal.constant + 0.01, 0.08);
-      ui.label("idol", "மெழுகு சிலை", new V3(0, FIG_Y + FIG_TOP * 0.8, 0.05), win(t, tC1 - 0.2, c.e(2) + 0.3, 0.25, 0.25), "");
+      ui.label("idol", "மெழுகு சிலை", new V3(0, FIG_Y + FIG_TOP * 0.8, 0.05), win(t, tC1 - 0.2, c.e(1) + 0.3, 0.25, 0.25), "");
       // Line 5: the runner slides in under the pedestal.
       const rr = k(t, tR0, tR1);
       runner.visible = rr > 0.001;
       runner.position.set(0, FIG_Y - RUN / 2, (1 - rr) * 0.35);
       const RM = new V3(0, FIG_Y - RUN + 0.02, 0.04);
-      ui.label("run", "மெழுகு குழாய்", RM, win(t, tR1, c.e(3) + 0.5, 0.25, 0.25), "hot");
-      const aa = win(t, tR1, c.e(3) + 0.5, 0.25, 0.25);
+      ui.label("run", "மெழுகு குழாய்", RM, win(t, tR1, c.e(2) + 0.5, 0.25, 0.25), "hot");
+      const aa = win(t, tR1, c.e(2) + 0.5, 0.25, 0.25);
       if (aa > 0.003)
         ui.draw.push((X) => {
           const p = screen(RM);
