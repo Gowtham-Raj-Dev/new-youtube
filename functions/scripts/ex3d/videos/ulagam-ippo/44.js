@@ -1084,6 +1084,7 @@ function name(c) {
 export const THUMB = {
   at: 1.4,
   y: 130,
+  shift: 0.24,
   lines: [
     { text: "மேல இருந்து கீழ", kind: "ink", size: 92 },
     { text: "<em>செதுக்கின</em> கோயில்!", kind: "banner", size: 96 },

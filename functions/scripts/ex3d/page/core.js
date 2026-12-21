@@ -50,11 +50,14 @@ function track(p) {
  * Draws one scene to the 3D canvas with that scene's own exposure and tone mapping (scene.userData, set by
  * kit/real.js realSky); scenes that set neither get the engine's old 1.0 / ACES, unchanged.
  */
+let THUMB_SHIFT = 0;
 function render3d(scene) {
   const u = scene.userData;
   renderer.toneMappingExposure = u.exposure ?? 1.0;
   renderer.toneMapping = u.toneMapping ?? THREE.ACESFilmicToneMapping;
+  if (THUMB_SHIFT) camera.setViewOffset(W, H, 0, THUMB_SHIFT * H, W, H);
   renderer.render(scene, camera);
+  if (THUMB_SHIFT) camera.clearViewOffset();
 }
 
 // ───────────────────────── lathe shells ─────────────────────────
@@ -578,6 +581,8 @@ function drawCover(img, TH = {}) {
  * can be picked as the Shorts thumbnail. `title` is "a <em>b</em><br>c"; draw(X, t) adds extras (circles, arrows).
  * A picture "thumbnail.png|jpg|webp" in the video folder replaces the 3D; the title is still written on top
  * unless THUMB.imageHasText.
+ * THUMB.shift (0–0.4): the 3D of the thumbnail moves up by that share of the height, so the subject shows
+ * above the centred text.
  * THUMB.lines instead of title: [{ text, kind: "ink" | "banner", size?, color?, em?, tilt? }] stacked from
  * THUMB.y: "ink" is bold coloured text with a white outline (for light pictures), "banner" white text on a
  * tilted colour band.
@@ -763,6 +768,7 @@ function compose(t) {
   }
   const thumb = inThumb && TH;
   if (thumb) t = TH.at;
+  THUMB_SHIFT = thumb ? TH.shift ?? 0 : 0;
   const g = groups.find((x) => t >= x.from && t < x.to) ?? groups[groups.length - 1];
   const resetUi = () => {
     ui.labels = [];

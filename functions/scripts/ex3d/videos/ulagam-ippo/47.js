@@ -922,6 +922,7 @@ function rampScene(c) {
 export const THUMB = {
   at: 2.2,
   y: 130,
+  shift: 0.26,
   lines: [
     { text: "தஞ்சை பெரிய கோயில்", kind: "ink", size: 92 },
     { text: "<em>எப்படி</em> கட்டினாங்க?", kind: "banner", size: 96 },

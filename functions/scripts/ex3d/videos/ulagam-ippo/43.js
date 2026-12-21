@@ -1177,6 +1177,7 @@ function pearlScene(c) {
 export const THUMB = {
   at: 1.6,
   y: 130,
+  shift: 0.24,
   lines: [
     { text: "கால்ல கல்லோட", kind: "ink", size: 96 },
     { text: "கடல்ல <em>ஏன்</em> குதிச்சாங்க?", kind: "banner", size: 90 },
