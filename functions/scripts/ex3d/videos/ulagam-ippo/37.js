@@ -755,7 +755,7 @@ function sink(c) {
       w.pileAt(0.35 + 0.65 * clamp01(s / ((NR - 1) * RH)));
       kid.blend(dig ? [["PickUp", 0.55 + 0.25 * Math.sin(t * 4.5), 0.85], ["Idle", t, 0.15]] : [["Idle", t, 1]]);
       // Labels and icons.
-      ui.label("first", "முதல் வளையம்", new V3(RO, 0.02, 0), win(t, at(c, 0, 0.35), Math.min(c.e(0) + 0.2, place(1)[0]), 0.25, 0.2), "good");
+      ui.label("first", "முதல் வளையம்", new V3(RO, 0.02, 0), win(t, at(c, 0, 0.14), place(1)[0] + 0.05, 0.2, 0.15), "good");
       if (newest >= 1) {
         const r = w.rings[newest];
         ui.label("new", "புது வளையம்", new V3(-RO, r.position.y + RH, 0), win(t, place(newest)[0] + 0.1, Math.min(place(newest)[1] + 1.1, c.e(2)), 0.2, 0.2), "good");
