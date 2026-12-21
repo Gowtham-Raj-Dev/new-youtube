@@ -1090,7 +1090,6 @@ function nameScene(c) {
 export const THUMB = {
   at: 2.6,
   y: 130,
-  centerY: 520,
   lines: [
     { text: "ஏரிக்கு அடியில", kind: "ink", size: 92 },
     { text: "ஏன் இந்த <em>கல் குமிழ்?</em>", kind: "banner", size: 96 },

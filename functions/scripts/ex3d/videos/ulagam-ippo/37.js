@@ -1017,7 +1017,6 @@ function siteScene(c) {
 export const THUMB = {
   at: 1.2,
   y: 130,
-  centerY: 420,
   lines: [
     { text: "கீழடி கிணறு ஏன்", kind: "ink", size: 92 },
     { text: "<em>வளையம்</em> வளையமா?", kind: "banner", size: 100 },

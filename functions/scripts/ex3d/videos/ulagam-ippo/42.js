@@ -903,7 +903,6 @@ function rain(c) {
 export const THUMB = {
   at: 1.2,
   y: 130,
-  centerY: 420,
   lines: [
     { text: "இந்த குடிசைக்கு ஏன்", kind: "ink", size: 92 },
     { text: "இவ்ளோ <em>சின்ன கதவு?</em>", kind: "banner", size: 100 },

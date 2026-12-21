@@ -1171,7 +1171,6 @@ function copy(c) {
 export const THUMB = {
   at: 2.4,
   y: 130,
-  centerY: 420,
   lines: [
     { text: "மை இல்லாம", kind: "ink", size: 104 },
     { text: "எழுதின <em>புத்தகம்!</em>", kind: "banner", size: 100 },

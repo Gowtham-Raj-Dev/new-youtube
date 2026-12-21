@@ -842,7 +842,6 @@ function nameScene(c) {
 export const THUMB = {
   at: 3.17,
   y: 130,
-  centerY: 520,
   lines: [
     { text: "4,500 வருஷம் முன்னாடியே", kind: "ink", size: 88 },
     { text: "<em>மூடின</em> சாக்கடை!", kind: "banner", size: 100 },

@@ -814,7 +814,6 @@ function end(c) {
 
 export const THUMB = {
   at: 3.2,
-  centerY: 400,
   lines: [
     { text: "சிலையை ஏன்", kind: "ink", size: 100 },
     { text: "<em>நெருப்புல</em> போடுறாங்க?", kind: "banner", size: 96 },

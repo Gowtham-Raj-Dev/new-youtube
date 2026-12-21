@@ -968,7 +968,6 @@ function dusk(c) {
 export const THUMB = {
   at: 2.0,
   y: 130,
-  centerY: 330,
   lines: [
     { text: "சபரிமலை கோயில்", kind: "ink", size: 104 },
     { text: "<em>எப்படி</em> கட்டினாங்க?", kind: "banner", size: 96 },
