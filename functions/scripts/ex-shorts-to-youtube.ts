@@ -246,7 +246,7 @@ async function main() {
     const rows: any[] = [];
     for (let i = 0; i < ids.length; i += 50) {
       const r = await gcp(yt, `https://www.googleapis.com/youtube/v3/videos?part=snippet,status,statistics,contentDetails&id=${ids.slice(i, i + 50).join(",")}`);
-      for (const v of r.items ?? []) rows.push({ id: v.id, title: v.snippet.title, privacy: v.status.privacyStatus, publishAt: v.status.publishAt ?? null, published: v.snippet.publishedAt, views: Number(v.statistics.viewCount ?? 0), duration: v.contentDetails.duration });
+      for (const v of r.items ?? []) rows.push({ id: v.id, title: v.snippet.title, privacy: v.status.privacyStatus, publishAt: v.status.publishAt ?? null, published: v.snippet.publishedAt, views: Number(v.statistics.viewCount ?? 0), likes: Number(v.statistics?.likeCount ?? 0), comments: Number(v.statistics?.commentCount ?? 0), duration: v.contentDetails.duration });
     }
     writeFileSync(listOut, JSON.stringify(rows, null, 2));
     return console.log(`${rows.length} videos → ${listOut}`);
