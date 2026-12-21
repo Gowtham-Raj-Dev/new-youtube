@@ -793,7 +793,7 @@ function door(c) {
         const a4 = win(t, at(c, 4, 0.05), c.e(4) + 0.4, 0.25, 0.2);
         for (let i = 0; i < 3; i++) {
           const y = 0.45 + i * 0.55;
-          arrowPQ(X, screen(new V3(-0.9 + i * 0.6, y, ZF + 2.2)), screen(new V3(-0.9 + i * 0.6, y, ZF + 0.4)), a4, "#7cc8ff", 24);
+          arrowPQ(X, screen(new V3(-0.9 + i * 0.6, y, ZF + 2.2)), screen(new V3(-0.9 + i * 0.6, y, ZF + 0.4)), i < 2 ? a4 : a4 * (1 - k(t, at(c, 4, 0.44), at(c, 4, 0.5))), "#7cc8ff", 24);
         }
         tick(X, 540, 300, 130, win(t, at(c, 4, 0.7), c.e(4) + 0.4, 0.15, 0.2));
       });
