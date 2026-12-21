@@ -893,7 +893,7 @@ function rain(c) {
         setDot(drops, i, x, y, z, 1, 1.4, 1);
       }
       drops.instanceMatrix.needsUpdate = true;
-      ui.label("slide", "மழை வழுக்கி ஓடும்", new V3(-A * 0.85, 3.05, ZT - 0.3), win(t, at(c, 0, 0.12), at(c, 0, 0.6), 0.25, 0.2), "cool");
+      ui.label("slide", "மழை வழுக்கி ஓடும்", new V3(-A * 0.85, 3.05, ZT - 0.3), win(t, at(c, 0, 0.12), at(c, 0, 0.42), 0.25, 0.2), "cool");
       ui.draw.push((X) => {
         const a = win(t, at(c, 0, 0.05), at(c, 0, 0.6), 0.25, 0.2);
         for (let i = 0; i < 3; i++) {
