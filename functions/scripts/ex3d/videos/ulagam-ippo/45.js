@@ -597,7 +597,7 @@ function hero(c, tl, mode) {
   };
 }
 
-// ───────────── make: lines 2-3 (the table → cut, boil, dry, polish) ─────────────
+// ───────────── make: line 3 (cut, boil, dry, polish) ─────────────
 function make(c) {
   const M = mats();
   const scene = new THREE.Scene();
@@ -652,21 +652,16 @@ function make(c) {
   const stone = mesh(clothGeo(0.022, 7), M.stone);
   scene.add(stone);
   const marks = ["நறுக்கி", "வேக வெச்சு", "காய வெச்சு", "தேய்ச்சு"];
-  const tl1 = [0.02, 0.24, 0.48, 0.72].map((f) => at(c, 1, f));
-  const keys = [
-    { t: c.s(0) - 0.4, p: [0.03, TOP + 0.52, BZ + 0.42], l: [0.0, TOP, BZ - 0.05] },
-    { t: c.e(0) + 0.2, p: [-0.01, TOP + 0.48, BZ + 0.38], l: [0.0, TOP, BZ - 0.05] },
-  ];
+  const tl1 = [0.02, 0.24, 0.48, 0.72].map((f) => at(c, 0, f));
   const keysB = [
-    { t: c.s(1) - 0.3, p: [0.0, TOP + 1.55, 0.84], l: [0.0, TOP, 0.03] },
+    { t: c.s(0) - 0.4, p: [0.0, TOP + 1.55, 0.84], l: [0.0, TOP, 0.03] },
     { t: tl1[1], p: [0.0, TOP + 1.45, 0.78], l: [0.0, TOP, 0.03] },
-    { t: c.e(1) + 0.4, p: [0.0, TOP + 1.35, 0.72], l: [0.0, TOP, 0.03] },
+    { t: c.e(0) + 0.4, p: [0.0, TOP + 1.35, 0.72], l: [0.0, TOP, 0.03] },
   ];
   return {
     scene,
     update(t) {
-      if (t < (c.e(0) + c.s(1)) / 2) glide(keys, t, 36);
-      else glide(keysB, t, 36);
+      glide(keysB, t, 36);
       L.update(t);
       steam.forEach((s, i) => {
         const u = fract(t * 0.35 + hash(i, 3));
@@ -678,7 +673,7 @@ function make(c) {
       stone.position.copy(sp);
       marks.forEach((m, i) => {
         const pos = i === 1 ? new V3(S[1][0], TOP + 0.15, S[1][1]) : new V3(S[i][0], TOP + 0.02, S[i][1]);
-        ui.label("m" + i, `${i + 1}. ${m}`, pos, win(t, tl1[i], c.e(1) + 0.5, 0.3, 0.3), i === 3 ? "good" : "");
+        ui.label("m" + i, `${i + 1}. ${m}`, pos, win(t, tl1[i], c.e(0) + 0.5, 0.3, 0.3), i === 3 ? "good" : "");
       });
     },
   };
