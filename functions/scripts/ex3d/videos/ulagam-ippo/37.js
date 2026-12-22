@@ -806,8 +806,8 @@ export const THUMB = {
   shift: 0.2,
   lines: [
     { text: "கீழடி கிணறு ஏன்", kind: "ink", size: 92 },
-    { text: "<em>வளையம்</em> வளையமா?", kind: "banner", size: 100 },
-    { text: "வாங்க <em>பாக்கலாம்</em>", kind: "banner", size: 72, y: 0, color: "#0b1d4a", stroke: "#030a1f", tilt: 0.025 },
+    { text: "<em>வளையம்</em> வளையமா இருக்கு?", kind: "banner", size: 92 },
+    { text: "மணல் <em>சரியாத ரகசியம்!</em>", kind: "banner", size: 70, y: 0, color: "#0b1d4a", stroke: "#030a1f", tilt: 0.025 },
   ],
 };
 
