@@ -1025,9 +1025,9 @@ export const THUMB = {
   y: 130,
   shift: 0.26,
   lines: [
-    { text: "கட்டை மட்டும் கட்டி", kind: "ink", size: 92 },
-    { text: "ஏன் <em>மூழ்காது?</em>", kind: "banner", size: 104 },
-    { text: "வாங்க <em>பாக்கலாம்</em>", kind: "banner", size: 72, y: 0, color: "#0b1d4a", stroke: "#030a1f", tilt: 0.025 },
+    { text: "கட்டுமரம் மட்டும் ஏன்", kind: "ink", size: 92 },
+    { text: "தண்ணில <em>மூழ்காது?</em>", kind: "banner", size: 104 },
+    { text: "Catamaran = <em>தமிழ் வார்த்தை!</em>", kind: "banner", size: 68, y: 0, color: "#0b1d4a", stroke: "#030a1f", tilt: 0.025 },
   ],
 };
 
