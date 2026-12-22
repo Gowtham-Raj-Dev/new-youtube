@@ -1,23 +1,29 @@
 /**
  * Ulagam Ippo 37 "Keezhadi Ring Wells": why the wells of Keezhadi (near Madurai) are stacks of baked-clay rings.
- * Build-it story: let's dig a well ourselves → Keezhadi is by the Vaigai, the ground is sand → dig a plain pit →
- * the sand slides in and fills it back → the Keezhadi fix: kiln-baked clay rings (77 cm wide, 44 cm tall) →
- * put the first ring in, dig only the sand inside → the ring sinks by itself, a new ring goes on top (how they
- * probably did it) → the sand outside pushes, the rings hold it → each ring locks into the next, no sand leaks →
- * only spring water comes in from below → Keezhadi on the map (near Madurai, Sivaganga district) → the dig:
- * brick buildings, a drain, a pot with Tamil-Brahmi letters → water storage (some may be soak pits) →
- * 2,000+ years old, "உறைகிணறு" → loops back to the hook (the finished well, cut in half).
+ * Build-it story (line 2 and 14–17 are skipped in the script): Keezhadi is by the Vaigai, the ground is sand →
+ * dig a plain pit → the sand slides in and fills it back → the Keezhadi fix: kiln-baked clay rings (77 cm wide,
+ * 44 cm tall) → put the first ring in, take out only the sand inside → the ring sinks by itself, a new ring goes
+ * on top (how they probably did it) → the sand outside pushes, the rings hold it → each ring locks into the next,
+ * no sand leaks → only spring water comes in from below → loops back to the hook (the finished well, cut in half).
  *
- * The well set is a cutaway: the ground is one big block (top y = 0) cut along z = 0, with a half shaft
- * (radius R) at x = 0. Everything in the shaft (rings, sand, water) is cut in half too (back half, z <= 0).
- * 1 unit = 1 m.
+ * REAL look (kit/real.js): sunny partly-cloudy sky for the riverbank cutaway (hook, dig, sink, outro), golden
+ * hour for the kiln yard. No people: a wooden A-frame with a rope and a basket does the digging.
+ * The well set is an excavation section: the ground is one big block (top y = 0) cut along z = 0, with a half
+ * shaft (radius R) at x = 0; a trench floor lies in front (y = -HD). Everything in the shaft (rings, sand,
+ * water) is cut in half too (back half, z <= 0). The cut face shows sand layers, a topsoil band and the wet
+ * (water-bearing) sand at the bottom. 1 unit = 1 m.
  */
-import { THREE, V3, V2, ui, camera, W, H, clamp01, ease, lerp, k, win, fract, hash, sky, lights, box, dots, setDot, glide } from "/core.js";
-import { loadPeople, person, SKIN } from "/kit/people.js";
-import { cross, tick, arrow, sparkles, nameTag } from "/kit/icons.js";
+import { THREE, V3, V2, ui, camera, W, H, clamp01, ease, lerp, k, win, fract, hash, dots, setDot, sprites, setSprite, glide } from "/core.js";
+import { loadReal, realSky, pbr, worldUV, ground, blob } from "/kit/real.js";
+import { cross, tick, arrow, sparkles } from "/kit/icons.js";
+
+const SUNNY = "kloofendal_48d_partly_cloudy_puresky", GOLD = "qwantani_late_afternoon_puresky";
 
 export async function preload() {
-  await loadPeople(["Casual_Male", "Worker_Male", "Worker_Female"]);
+  await loadReal({
+    hdri: [SUNNY, GOLD],
+    tex: ["coast_sand_01", "brown_mud_dry", "clay_plaster", "sandstone_blocks_05", "bark_brown_02", "hessian_230", "palm_tree_bark", "clay_floor_001", "raw_wooden_floor_01"],
+  });
 }
 
 // ───────────── helpers ─────────────
@@ -26,169 +32,101 @@ const screen = (v) => {
   const p = v.clone().project(camera);
   return { x: ((p.x + 1) / 2) * W, y: ((1 - p.y) / 2) * H };
 };
-const std = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.6, metalness: 0, ...o });
+const std = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.8, metalness: 0, ...o });
 function mesh(g, m, shadow = true) {
   const o = new THREE.Mesh(g, m);
   o.castShadow = o.receiveShadow = shadow;
   return o;
 }
-function canvasTex(w, h, draw, repeat = [1, 1]) {
-  const c = document.createElement("canvas");
-  c.width = w;
-  c.height = h;
-  draw(c.getContext("2d"), w, h);
-  const t = new THREE.CanvasTexture(c);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.repeat.set(repeat[0], repeat[1]);
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 8;
-  return t;
-}
-/** Speckled ground: a base colour and many soft dots (deterministic). */
-const speck = (base, cols, n, r = 2) => (g, w, h) => {
-  g.fillStyle = base;
-  g.fillRect(0, 0, w, h);
-  for (let i = 0; i < n; i++) {
-    g.fillStyle = cols[i % cols.length];
-    g.globalAlpha = 0.3 + hash(i, 9) * 0.5;
-    g.beginPath();
-    g.arc(hash(i, 7) * w, hash(i, 8) * h, r * (0.5 + hash(i, 6)), 0, 7);
-    g.fill();
+/** Round UVs in metres: u = arc length at radius r (seam at the FRONT, +z, which is always cut away), v = height. */
+function cylUV(geo, r) {
+  const p = geo.attributes.position;
+  const uv = new Float32Array(p.count * 2);
+  for (let i = 0; i < p.count; i++) {
+    uv[i * 2] = Math.atan2(p.getX(i), -p.getZ(i)) * r;
+    uv[i * 2 + 1] = p.getY(i);
   }
-  g.globalAlpha = 1;
-};
-/** Sandy strata for the cut face: wavy horizontal sand bands and grains. */
-function strataTex(repeat) {
-  return canvasTex(512, 512, (g, s) => {
-    const bands = ["#f3dcaa", "#e8c98f", "#f0d6a2", "#ddbd82", "#ebcf98", "#d8b77c", "#e6c68c", "#d2ae72"];
-    const n = bands.length;
-    for (let b = 0; b < n; b++) {
-      g.fillStyle = bands[b];
-      g.beginPath();
-      const y0 = (b / n) * s;
-      g.moveTo(0, s);
-      g.lineTo(0, y0);
-      for (let x = 0; x <= s; x += 16) g.lineTo(x, y0 + Math.sin(x * 0.0245 + b * 1.7) * 6);
-      g.lineTo(s, s);
-      g.closePath();
-      g.fill();
-    }
-    for (let i = 0; i < 520; i++) {
-      g.fillStyle = ["#b8935c", "#c9a46a", "#fff3d4", "#a8845a"][i % 4];
-      g.globalAlpha = 0.45 + hash(i, 3) * 0.5;
-      g.beginPath();
-      g.ellipse(hash(i, 1) * s, hash(i, 2) * s, 1.5 + hash(i, 4) * 4, 1.2 + hash(i, 5) * 2.5, 0, 0, 7);
-      g.fill();
-    }
-    g.globalAlpha = 1;
-  }, repeat);
+  geo.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
+  return geo;
 }
-/** Twisted rope stripes (for the rope bands moulded on the rings). */
-function ropeTex() {
-  return canvasTex(128, 32, (g, w, h) => {
-    g.fillStyle = "#cf7448";
-    g.fillRect(0, 0, w, h);
-    g.strokeStyle = "#9c4a26";
-    g.lineWidth = 5;
-    for (let x = -32; x < w + 32; x += 16) {
-      g.beginPath();
-      g.moveTo(x, 0);
-      g.lineTo(x + 18, h);
-      g.stroke();
-    }
-  }, [36, 1]);
-}
-function brickTex(repeat) {
-  return canvasTex(256, 128, (g, w, h) => {
-    g.fillStyle = "#ecd9b6";
-    g.fillRect(0, 0, w, h);
-    const rows = 4, bw = w / 2, bh = h / rows;
-    for (let y = 0; y < rows; y++)
-      for (let i = -1; i < 3; i++) {
-        const v = hash(y * 7 + i, 3) * 24 - 12;
-        g.fillStyle = `rgb(${200 + v},${102 + v * 0.7},${60 + v * 0.5})`;
-        g.fillRect(i * bw + (y % 2) * (bw / 2) + 3, y * bh + 3, bw - 6, bh - 6);
-      }
-  }, repeat);
-}
-/** A pot with a band of scratched marks (old-letter style strokes, not real words). */
-function potTex() {
-  return canvasTex(256, 128, (g, w, h) => {
-    g.fillStyle = "#b9532e";
-    g.fillRect(0, 0, w, h);
-    g.fillStyle = "#2a1a14";
-    g.fillRect(0, 0, w, h * 0.12);
-    g.strokeStyle = "#f3e2c4";
-    g.lineWidth = 4;
-    g.lineCap = "round";
-    for (let i = 0; i < 9; i++) {
-      const x = 14 + i * 27, y = h * 0.42;
-      const kind = i % 4;
-      g.beginPath();
-      g.moveTo(x, y - 14);
-      g.lineTo(x, y + 14);
-      if (kind === 0) { g.moveTo(x - 8, y); g.lineTo(x + 8, y); }
-      if (kind === 1) { g.moveTo(x, y - 14); g.lineTo(x + 10, y - 4); }
-      if (kind === 2) { g.moveTo(x - 9, y + 14); g.lineTo(x + 9, y + 14); }
-      if (kind === 3) { g.moveTo(x, y); g.lineTo(x + 10, y + 10); }
-      g.stroke();
-    }
-  }, [1, 1]);
+const lat = (pts, seg = 40, p0 = 0, pl = Math.PI * 2) => new THREE.LatheGeometry(pts.map(([r, y]) => new V2(r, y)), seg, p0, pl);
+
+const HD = 3.0; // ground block depth (the cut face goes from y 0 down to -HD)
+const WET = -1.95; // the water table: wet sand below it, and the well water settles at this level
+
+/**
+ * The section face: sand layers by world height (wavy bands), a browner topsoil band at the top and darker
+ * wet sand below the water table. World-space, so the block and the sand in the shaft line up.
+ */
+function strata(mat) {
+  mat.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader
+      .replace("#include <common>", "#include <common>\nvarying vec3 vSW;")
+      .replace("#include <project_vertex>", "#include <project_vertex>\nvSW = (modelMatrix * vec4(transformed, 1.0)).xyz;");
+    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vSW;").replace(
+      "#include <map_fragment>",
+      `#include <map_fragment>
+  {
+    float y = vSW.y + 0.035 * sin(vSW.x * 2.3) + 0.018 * sin(vSW.x * 7.1 + 1.3);
+    float b = 0.5 + 0.5 * sin(y * 10.0) * sin(y * 3.3 + 0.8);
+    b = smoothstep(0.25, 0.75, b);
+    vec3 band = mix(vec3(1.08, 1.04, 0.98), vec3(0.8, 0.7, 0.56), b);
+    float top = smoothstep(-0.34, -0.22, y);
+    band = mix(band, vec3(0.66, 0.54, 0.42), top);
+    float wet = 1.0 - smoothstep(${(WET - 0.08).toFixed(3)}, ${(WET + 0.05).toFixed(3)}, y);
+    band = mix(band, vec3(0.6, 0.58, 0.56), wet);
+    diffuseColor.rgb *= band;
+  }`,
+    );
+  };
+  mat.customProgramCacheKey = () => "strata37";
+  return mat;
 }
 
 let MAT = null;
 function mats() {
   if (MAT) return MAT;
   MAT = {
-    strata: std(0xffffff, { map: strataTex([0.5, 0.45]), roughness: 0.95 }),
-    top: std(0xffffff, { map: canvasTex(256, 256, speck("#e6cc93", ["#cfae72", "#f6e4bb", "#8fc062", "#79b04f"], 900, 2.4), [0.6, 0.6]), roughness: 0.95 }),
-    loose: std(0xffffff, { map: canvasTex(256, 256, speck("#efd6a0", ["#d6b679", "#fbecc6", "#c7a467"], 800, 2.2), [3, 3]), roughness: 0.95 }),
-    field: std(0x8cc46a, { roughness: 0.95 }),
-    hill: std(0x9fd07a, { roughness: 0.9 }),
-    ring: std(0xc96a3f, { roughness: 0.8, side: THREE.DoubleSide }),
-    ring2: std(0xe08e5c, { roughness: 0.8, side: THREE.DoubleSide }),
-    ringCut: std(0x9e4a28, { roughness: 0.9, side: THREE.DoubleSide }),
-    rope: std(0xffffff, { map: ropeTex(), roughness: 0.8 }),
-    water: new THREE.MeshStandardMaterial({ color: 0x3aa2f0, roughness: 0.1, transparent: true, opacity: 0.82, depthWrite: false }),
-    waterDot: std(0x7fd0ff, { roughness: 0.2 }),
-    sandDot: std(0xdcbc82, { roughness: 1 }),
-    wood: std(0x9a6a3e, { roughness: 0.85 }),
-    pot: std(0xb9532e, { roughness: 0.75 }),
-    potMarks: std(0xffffff, { map: potTex(), roughness: 0.75 }),
-    rope2: std(0xe8d4a8, { roughness: 0.9 }),
-    trunk: std(0x8a5a32, { roughness: 0.9 }),
-    leaf: std(0x3f9a3a, { roughness: 0.8 }),
-    hut: std(0xf3e6c8, { roughness: 0.9 }),
-    roof: std(0xc9a25a, { roughness: 0.9 }),
-    river: std(0x3d9be6, { roughness: 0.3 }),
-    kiln: std(0xc0703f, { roughness: 0.85 }),
-    kilnMouth: std(0x3a2418, { roughness: 1 }),
-    brick: std(0xffffff, { map: brickTex([3, 2]), roughness: 0.85 }),
-    floor: std(0xcaa679, { roughness: 1 }),
-    stake: std(0xf5f0e6, { roughness: 0.7 }),
-    land: std(0xe9d3a0, { roughness: 0.95 }),
-    landGreen: std(0xb7d98c, { roughness: 0.95 }),
-    district: std(0xf6e08c, { roughness: 0.95, side: THREE.DoubleSide }),
-    pin: std(0xe8261c, { roughness: 0.4 }),
-    pinHead: std(0xffffff, { roughness: 0.4 }),
-    board: std(0xa8723f, { roughness: 0.7 }),
-    gop: [0xf2c14e, 0xe2564a, 0x4aa3e8, 0x5cbf6a, 0xf28a3c].map((c) => std(c, { roughness: 0.6 })),
+    cut: strata(pbr("coast_sand_01", { tile: 0.9, color: 0xf4e0b8 })),
+    loose: pbr("coast_sand_01", { tile: 0.6, color: 0xe8d4ae }),
+    pile: pbr("coast_sand_01", { repeat: [3, 1], color: 0xe8d4ae }),
+    chunk: pbr("coast_sand_01", { tile: 0.5, color: 0xdcc39a, side: THREE.DoubleSide }),
+    ring: pbr("clay_plaster", { tile: 0.32, color: 0xd88c5e }),
+    ring2: pbr("clay_plaster", { tile: 0.32, color: 0xb0623c, offset: [0.37, 0.21] }),
+    ringCut: pbr("clay_plaster", { tile: 0.22, color: 0xe0a070, side: THREE.DoubleSide, normalScale: 0.5 }),
+    edge: std(0x4a2212, { roughness: 0.9 }),
+    pole: pbr("bark_brown_02", { repeat: [1, 3] }),
+    beam: pbr("bark_brown_02", { repeat: [3, 1] }),
+    rope: pbr("hessian_230", { repeat: [1, 40], color: 0xc9a978 }),
+    basket: pbr("hessian_230", { repeat: [8, 2], color: 0xb39462, side: THREE.DoubleSide }),
+    pot: pbr("clay_plaster", { tile: 0.25, color: 0xa65a36 }),
+    waterBody: new THREE.MeshStandardMaterial({ color: 0x24525a, roughness: 0.12, transparent: true, opacity: 0.78, depthWrite: false }),
+    waterTop: new THREE.MeshPhysicalMaterial({ color: 0x1d4b52, roughness: 0.06, clearcoat: 1, clearcoatRoughness: 0.05, transparent: true, opacity: 0.92 }),
+    waterDot: std(0x9ad8ff, { roughness: 0.1 }),
+    sandDot: std(0xa88a62, { roughness: 1 }),
+    palm: pbr("palm_tree_bark", { repeat: [1, 6], color: 0x7a6a5a }),
+    frond: pbr("hessian_230", { repeat: [1, 4], color: 0x5e7a2c, side: THREE.DoubleSide }),
+    brick: pbr("sandstone_blocks_05", { repeat: [7, 2], color: 0xb86a48 }),
+    log: pbr("bark_brown_02", { repeat: [2, 1] }),
+    ember: new THREE.MeshStandardMaterial({ color: 0x1a0a04, emissive: 0xff3a08, emissiveIntensity: 1.5, roughness: 0.9 }),
+    coal: std(0x161210, { roughness: 0.95 }),
+    vent: std(0x120c08, { roughness: 1 }),
   };
   return MAT;
 }
 
 // ───────────── the ring ─────────────
 const R = 0.4; // shaft radius
-const HD = 3.0; // ground block depth (the cut face goes from y 0 down to -HD)
 const RI = 0.335, RO = 0.385, RM = 0.36; // ring inner, outer, the step in the wall (the lock)
 const RH = 0.44; // ring height (stacking pitch)
-const SP = 0.035; // spigot height (top inner lip that sits in the next ring's socket)
+const SP = 0.05; // spigot height (top inner lip that sits in the next ring's socket)
 const NR = 5; // rings in the finished well
 const FINAL_FILL = -NR * RH - 0.25; // sand floor of the finished well
-const FINAL_WATER = -1.95;
+const FINAL_WATER = WET;
 
 /** The ring's wall profile (r, y), closed: a socket at the bottom inside, a spigot on top inside. */
-const PROFILE = [[RM, 0], [RO, 0], [RO, RH], [RM, RH], [RM, RH + SP], [RI, RH + SP], [RI, SP], [RM, SP], [RM, 0]];
+const CH = 0.007; // small chamfer on the outer edges, so every joint shows as a line
+const PROFILE = [[RM, 0], [RO - CH, 0], [RO, CH], [RO, RH - CH], [RO - CH, RH], [RM, RH], [RM, RH + SP], [RI + CH, RH + SP], [RI, RH + SP - CH], [RI, SP], [RM, SP], [RM, 0]];
 const GEO = new Map();
 const cached = (key, make) => {
   if (!GEO.has(key)) GEO.set(key, make());
@@ -198,26 +136,37 @@ const cached = (key, make) => {
 function makeRing(half, j = 0) {
   const M = mats();
   const g = new THREE.Group();
-  const pts = PROFILE.map(([r, y]) => new V2(r, y));
-  const body = mesh(cached(`ring${half}`, () => new THREE.LatheGeometry(pts, 72, half ? Math.PI / 2 : 0, half ? Math.PI : Math.PI * 2)), j % 2 ? M.ring2 : M.ring);
+  const body = mesh(cached(`ring${half}`, () => cylUV(lat(PROFILE, 72, half ? Math.PI / 2 : 0, half ? Math.PI : Math.PI * 2), RO)), j % 2 ? M.ring2 : M.ring);
   g.add(body);
-  for (const y of [0.13, 0.3]) {
-    const band = mesh(cached(`band${half}`, () => new THREE.TorusGeometry(RO + 0.004, 0.013, 8, 96, half ? Math.PI : Math.PI * 2)), M.rope, false);
-    band.rotation.x = -Math.PI / 2;
-    band.position.y = y;
+  // A low moulded band round the outside (some Keezhadi rings carry a raised band); only on whole rings
+  // (on the cut ones it would be hidden in the ground and poke out at the cut).
+  if (!half) {
+    const band = mesh(cached("band", () => cylUV(new THREE.TorusGeometry(RO, 0.009, 8, 96).rotateX(-Math.PI / 2), RO)), j % 2 ? M.ring2 : M.ring, false);
+    band.position.y = 0.3;
     g.add(band);
   }
   if (half)
     for (const s of [-1, 1]) {
-      const sh = new THREE.Shape(PROFILE.map(([r, y]) => new V2(s * r, y)));
-      const cap = mesh(cached(`cap${s}`, () => new THREE.ShapeGeometry(sh)), M.ringCut, false);
+      const cap = mesh(cached(`cap${s}`, () => new THREE.ShapeGeometry(new THREE.Shape(PROFILE.map(([r, y]) => new V2(s * r, y))))), M.ringCut, false);
       cap.position.z = 0.0015;
       g.add(cap);
+      // A thin dark edge round the section, so the lip and the socket read in the close-up.
+      const edge = mesh(
+        cached(`edge${s}`, () => {
+          const path = new THREE.CurvePath();
+          for (let i = 0; i < PROFILE.length - 1; i++) path.add(new THREE.LineCurve3(new V3(s * PROFILE[i][0], PROFILE[i][1], 0), new V3(s * PROFILE[i + 1][0], PROFILE[i + 1][1], 0)));
+          return new THREE.TubeGeometry(path, 120, 0.0018, 4, false);
+        }),
+        M.edge,
+        false,
+      );
+      edge.position.z = 0.003;
+      g.add(edge);
     }
   return g;
 }
 
-/** A flat face at z = 0 from x0 to x1, top/bottom set per frame; uv = world (x, 1 + y) to match the strata. */
+/** A flat face at z = 0 from x0 to x1, top/bottom set per frame; uv = world (-x, y) like the block's cut face. */
 function facePlane(mat, x0, x1) {
   const g = new THREE.BufferGeometry();
   const pos = new Float32Array(12), uv = new Float32Array(8);
@@ -236,8 +185,8 @@ function facePlane(mat, x0, x1) {
         pos[i * 3] = x;
         pos[i * 3 + 1] = y;
         pos[i * 3 + 2] = 0;
-        uv[i * 2] = x;
-        uv[i * 2 + 1] = 1 + y;
+        uv[i * 2] = -x;
+        uv[i * 2 + 1] = y;
       });
       g.attributes.position.needsUpdate = true;
       g.attributes.uv.needsUpdate = true;
@@ -246,72 +195,73 @@ function facePlane(mat, x0, x1) {
   };
 }
 
-function palm(scene, x, z, s = 1) {
+/** A coconut palm (shared geometry, from 47). */
+let PALMG = null;
+function palm(parent, x, z, h = 9, rot = 0) {
   const M = mats();
-  const g = new THREE.Group();
-  const tr = mesh(new THREE.CylinderGeometry(0.07, 0.11, 2.6, 10), M.trunk);
-  tr.position.y = 1.3;
-  tr.rotation.z = 0.08;
-  g.add(tr);
-  for (let i = 0; i < 6; i++) {
-    const l = mesh(new THREE.SphereGeometry(0.7, 12, 8), M.leaf);
-    l.scale.set(1, 0.12, 0.3);
-    const a = (i / 6) * Math.PI * 2;
-    l.position.set(Math.cos(a) * 0.55 + 0.1, 2.55, Math.sin(a) * 0.55);
-    l.rotation.set(0, -a, -0.35);
-    g.add(l);
+  if (!PALMG) {
+    const tr = new THREE.CylinderGeometry(0.17, 0.26, 11, 12, 8);
+    const p = tr.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const yy = p.getY(i) + 5.5;
+      p.setX(i, p.getX(i) + 0.012 * yy * yy);
+    }
+    tr.translate(0, 5.5, 0);
+    tr.computeVertexNormals();
+    const L = 4.6, N = 10, pos = [], uv = [], idx = [];
+    for (let i = 0; i <= N; i++) {
+      const u = i / N, w = 0.6 * Math.pow(Math.sin(Math.PI * Math.min(0.98, u * 0.9 + 0.08)), 0.7);
+      const xx = u * L, yy = 0.9 * u - 2.4 * u * u;
+      pos.push(xx, yy, -w, xx, yy + 0.12 * w, 0, xx, yy, w);
+      uv.push(0, u, 0.5, u, 1, u);
+      if (i < N) {
+        const a = i * 3;
+        idx.push(a, a + 3, a + 1, a + 1, a + 3, a + 4, a + 1, a + 4, a + 2, a + 2, a + 4, a + 5);
+      }
+    }
+    const fr = new THREE.BufferGeometry();
+    fr.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+    fr.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+    fr.setIndex(idx);
+    fr.computeVertexNormals();
+    PALMG = { tr, fr };
   }
-  g.position.set(x, 0, z);
-  g.scale.setScalar(s);
-  scene.add(g);
-}
-function hut(scene, x, z, ry = 0) {
-  const M = mats();
   const g = new THREE.Group();
-  const w = mesh(new THREE.CylinderGeometry(1.1, 1.1, 1.4, 24), M.hut);
-  w.position.y = 0.7;
-  const r = mesh(new THREE.ConeGeometry(1.45, 1.3, 24), M.roof);
-  r.position.y = 2.0;
-  g.add(w, r);
+  g.add(mesh(PALMG.tr, M.palm));
+  const top = new V3(0.012 * 121, 11, 0);
+  for (let j = 0; j < 12; j++) {
+    const f = mesh(PALMG.fr, M.frond);
+    f.position.copy(top);
+    f.rotation.set(0, (j / 12) * Math.PI * 2 + hash(j, 3) * 0.4, (hash(j, 5) - 0.5) * 0.4, "YXZ");
+    g.add(f);
+  }
+  g.scale.setScalar(h / 11);
   g.position.set(x, 0, z);
-  g.rotation.y = ry;
-  scene.add(g);
+  g.rotation.y = rot;
+  parent.add(g);
+  return g;
 }
-const BOY = { Skin: SKIN.brown, Shirt: 0xffb020, Pants: 0x24324f, Hair: 0x1a1210 };
-const boy = () => person("Casual_Male", { height: 1.2, colors: BOY });
 
-/** Big outlined text. */
-function bigText(X, text, x, y, font, fill, a) {
-  if (a < 0.003) return;
-  X.save();
-  X.globalAlpha = Math.min(1, a * 1.4);
-  X.textAlign = "center";
-  X.font = font;
-  X.lineWidth = 16;
-  X.lineJoin = "round";
-  X.strokeStyle = "#14213d";
-  X.strokeText(text, x, y);
-  X.fillStyle = fill;
-  X.fillText(text, x, y);
-  X.restore();
+/** A thin rope (a cylinder from a to b), moved per frame with set(a, b). */
+function ropeLine(scene, r = 0.007) {
+  const m = mesh(new THREE.CylinderGeometry(r, r, 1, 6), mats().rope, false);
+  scene.add(m);
+  const up = new V3(0, 1, 0), d = new V3();
+  return {
+    mesh: m,
+    set(a, b) {
+      d.subVectors(b, a);
+      const len = d.length();
+      m.visible = len > 0.01;
+      m.scale.set(1, Math.max(0.001, len), 1);
+      m.position.copy(a).addScaledVector(d, 0.5);
+      m.quaternion.setFromUnitVectors(up, d.normalize());
+    },
+  };
 }
-/** A rounded outline (calm highlight) around a screen box. */
-function outline(X, x0, y0, x1, y1, a, color = "#ff2d20") {
-  if (a < 0.003) return;
-  X.save();
-  X.globalAlpha = Math.min(1, a * 1.4);
-  X.lineWidth = 12;
-  X.strokeStyle = color;
-  X.shadowColor = "rgba(0,0,0,.3)";
-  X.shadowBlur = 10;
-  const r = 40;
-  X.beginPath();
-  X.roundRect(x0, y0, x1 - x0, y1 - y0, r);
-  X.stroke();
-  X.restore();
-}
-/** A measuring line with end bars and a number. */
-function dim(X, p, q, text, a, side = -1) {
+
+/** A measuring line with end bars and a number (text at an explicit offset from the middle). */
+function dim(X, p, q, text, a, off) {
   if (a < 0.003) return;
   X.save();
   X.globalAlpha = Math.min(1, a * 1.4);
@@ -330,24 +280,33 @@ function dim(X, p, q, text, a, side = -1) {
     X.lineTo(q.x + nx, q.y + ny);
     X.stroke();
   }
+  X.textAlign = "center";
+  X.font = '64px "Pop"';
+  X.lineWidth = 14;
+  X.lineJoin = "round";
+  X.strokeStyle = "#14213d";
+  const mx = (p.x + q.x) / 2 + off[0], my = (p.y + q.y) / 2 + off[1];
+  X.strokeText(text, mx, my);
+  X.fillStyle = "#ffd23c";
+  X.fillText(text, mx, my);
   X.restore();
-  const mx = (p.x + q.x) / 2, my = (p.y + q.y) / 2;
-  const off = Math.abs(ang) < 0.8 ? [0, side * 50] : [side * -110, 24];
-  bigText(X, text, mx + off[0], my + off[1], '64px "Pop"', "#ffd23c", a);
 }
 
 // ───────────── the cutaway well set ─────────────
+const FRAME_Y = 1.25, FRAME_Z = -0.2; // the A-frame's beam height and depth (over the shaft)
 /**
- * Sky, the ground block cut at z = 0 with a half shaft, a lower field in front, the Vaigai far behind,
- * palms and huts. Returns the shaft contents to animate: fill (sand floor), rings, water, pile.
+ * Sky and sun, the ground block cut at z = 0 with a half shaft, the trench floor in front, the Vaigai behind,
+ * palms, a wooden A-frame over the shaft. Returns the shaft contents to animate: fill (sand floor), rings,
+ * water, pile.
  */
-function wellSet(scene, { rings = 0, target = [0, -1, 0], bx = 4 } = {}) {
+function wellSet(scene, { rings = 0, target = [0, -1, 0], box = 2.6 } = {}) {
   const M = mats();
-  scene.background = sky("#4fa3f7", "#dff1ff");
-  scene.fog = new THREE.Fog(0xdff1ff, 24, 80);
-  lights(scene, { sun: [3, 6, 7], target, color: 0xfff3dd, power: 2.4, hemi: [0xe8f4ff, 0x8a8070, 0.95], box: bx, env: 0.6 });
-  // The ground block: a 40 m × 26 m slab, its front cut along z = 0 with a half-round notch (the shaft).
-  const WW = 20, DD = 26;
+  // The sun from the front-left and fairly high, so it shines into the open half shaft.
+  realSky(scene, { hdri: SUNNY, sunFrom: [-0.75, 1], target, box, fog: 0.005, sun: { dir: [-0.55, 1.0, 0.85] } });
+  // The ground block: its top uses a ground() material (fades into the horizon), its sides the sand layers.
+  const tmp = ground(scene, "coast_sand_01", { tile: 1.8, color: 0xcdb48c, fade: [28, 75] });
+  scene.remove(tmp);
+  const WW = 80, DD = 80;
   const s = new THREE.Shape();
   s.moveTo(-WW, 0);
   s.lineTo(-R, 0);
@@ -356,42 +315,35 @@ function wellSet(scene, { rings = 0, target = [0, -1, 0], bx = 4 } = {}) {
   s.lineTo(WW, -DD);
   s.lineTo(-WW, -DD);
   s.lineTo(-WW, 0);
-  const block = mesh(new THREE.ExtrudeGeometry(s, { depth: HD, bevelEnabled: false, curveSegments: 48 }), [M.top, M.strata]);
-  block.rotation.x = Math.PI / 2; // shape v → world z, extrusion → down
+  const bg = new THREE.ExtrudeGeometry(s, { depth: HD, bevelEnabled: false, curveSegments: 48 });
+  bg.rotateX(Math.PI / 2); // shape y → world z, extrusion → down
+  const block = mesh(worldUV(bg), [tmp.material, M.cut]);
   scene.add(block);
-  const low = mesh(new THREE.PlaneGeometry(90, 60), M.field, false);
-  low.rotation.x = -Math.PI / 2;
-  low.position.set(0, -HD, 30);
-  low.receiveShadow = true;
-  scene.add(low);
-  // The Vaigai: a flat blue band far behind, hills beyond.
-  const river = mesh(new THREE.PlaneGeometry(80, 2.6), M.river, false);
-  river.rotation.x = -Math.PI / 2;
-  river.position.set(0, 0.01, -13);
-  scene.add(river);
-  for (const [x, z, r] of [[16, -24, 8], [-12, -25, 10], [2, -26, 7]]) {
-    const h = mesh(new THREE.SphereGeometry(r, 24, 14), M.hill, false);
-    h.scale.y = 0.3;
-    h.position.set(x, 0, z);
-    scene.add(h);
-  }
-  palm(scene, -3.2, -4.5, 1.1);
-  palm(scene, 3.6, -6.5, 1.2);
-  palm(scene, -6.5, -9, 1.3);
-  hut(scene, 5.5, -9.5, 0.3);
-  hut(scene, -5.2, -10.5, 0);
+  // The trench floor in front of the section.
+  const fl = ground(scene, "brown_mud_dry", { y: -HD, tile: 2.2, color: 0xa89074, fade: [20, 60] });
+  fl.position.z = 80;
+  // The Vaigai: a wide sandy bed with a channel of water far behind, palms beyond.
+  const wtr = new THREE.Mesh(worldUV(new THREE.PlaneGeometry(160, 5).rotateX(-Math.PI / 2)), M.waterTop.clone());
+  wtr.material.color.set(0x3f6f78);
+  wtr.material.transparent = false;
+  wtr.material.polygonOffset = true;
+  wtr.material.polygonOffsetFactor = -4;
+  wtr.position.set(0, 0.02, -12);
+  scene.add(wtr);
+  for (const [x, z, h, r] of [[-6, -34, 9, 0.3], [3, -40, 10, 2.1], [-14, -42, 11, 1], [10, -36, 9.5, 4], [18, -46, 11, 2.6], [-22, -38, 10, 5], [-1, -50, 10.5, 3.3]]) palm(scene, x, z, h, r);
   // The sand inside the shaft: a half disk on top and its cut face.
-  const fillTop = mesh(new THREE.CircleGeometry(R, 40, 0, Math.PI), M.loose, false);
-  fillTop.rotation.x = -Math.PI / 2;
+  const fillTop = mesh(worldUV(new THREE.CircleGeometry(R, 40, 0, Math.PI).rotateX(-Math.PI / 2)), M.loose, false);
   fillTop.receiveShadow = true;
   scene.add(fillTop);
-  const fillFace = facePlane(M.strata, -R, R);
+  const fillFace = facePlane(M.cut, -R, R);
   scene.add(fillFace.mesh);
-  // Water: a half cylinder inside the rings + its cut face.
+  // Water: a half cylinder inside the rings, its surface and its cut face.
   const wr = RI - 0.004;
-  const water = mesh(new THREE.CylinderGeometry(wr, wr, 1, 40, 1, false, Math.PI / 2, Math.PI), M.water, false);
-  scene.add(water);
-  const waterFace = facePlane(M.water, -wr, wr);
+  const wb = mesh(new THREE.CylinderGeometry(wr, wr, 1, 40, 1, true, Math.PI / 2, Math.PI), M.waterBody, false);
+  scene.add(wb);
+  const wt = mesh(new THREE.CircleGeometry(wr, 40, 0, Math.PI).rotateX(-Math.PI / 2), M.waterTop, false);
+  scene.add(wt);
+  const waterFace = facePlane(M.waterBody, -wr, wr);
   scene.add(waterFace.mesh);
   // Rings (cut in half).
   const rs = [];
@@ -401,12 +353,27 @@ function wellSet(scene, { rings = 0, target = [0, -1, 0], bx = 4 } = {}) {
     rs.push(r);
   }
   // Dug-out sand pile beside the well.
-  const pile = mesh(new THREE.ConeGeometry(0.42, 0.5, 32), M.loose);
-  pile.position.set(0.98, 0.25, -0.75);
+  const pile = mesh(lat([[0, 0.46], [0.12, 0.44], [0.26, 0.34], [0.4, 0.17], [0.52, 0.05], [0.6, 0]], 36), M.pile);
+  pile.position.set(1.05, 0, -0.85);
   scene.add(pile);
+  const pileShadow = blob(scene, 1.05, -0.85, 1.4, 1.2, 0.35);
+  // The wooden A-frame over the shaft: two posts, a beam, a pulley.
+  for (const x of [-0.66, 0.66]) {
+    const p = mesh(new THREE.CylinderGeometry(0.04, 0.05, FRAME_Y + 0.08, 10), M.pole);
+    p.position.set(x, (FRAME_Y + 0.08) / 2 - 0.02, FRAME_Z);
+    p.rotation.z = x > 0 ? 0.03 : -0.03;
+    scene.add(p);
+    blob(scene, x, FRAME_Z, 0.3, 0.3, 0.5);
+  }
+  const beam = mesh(new THREE.CylinderGeometry(0.035, 0.035, 1.5, 10).rotateZ(Math.PI / 2), M.beam);
+  beam.position.set(0, FRAME_Y, FRAME_Z);
+  scene.add(beam);
+  const wheel = mesh(new THREE.TorusGeometry(0.075, 0.022, 8, 24), M.beam);
+  wheel.position.set(0, FRAME_Y - 0.09, FRAME_Z);
+  scene.add(wheel);
   return {
     rings: rs,
-    pile,
+    wheel,
     /** The sand floor in the shaft at y = top. */
     fill(top) {
       fillTop.position.y = top + 0.001;
@@ -416,147 +383,150 @@ function wellSet(scene, { rings = 0, target = [0, -1, 0], bx = 4 } = {}) {
     /** Water from y = bot up to y = lvl. */
     water(bot, lvl) {
       const h = lvl - bot;
-      water.visible = h > 0.005;
-      water.scale.y = Math.max(0.001, h);
-      water.position.y = (bot + lvl) / 2;
+      wb.visible = wt.visible = h > 0.005;
+      wb.scale.y = Math.max(0.001, h);
+      wb.position.y = (bot + lvl) / 2;
+      wt.position.y = lvl;
       waterFace.set(lvl, bot);
     },
     /** Pile size 0–1. */
     pileAt(u) {
       pile.visible = u > 0.01;
-      pile.scale.set(0.4 + 0.6 * u, Math.max(0.001, u), 0.4 + 0.6 * u);
-      pile.position.y = 0.25 * u;
+      pile.scale.set(0.45 + 0.55 * u, Math.max(0.001, u), 0.45 + 0.55 * u);
+      pileShadow.visible = u > 0.01;
+      pileShadow.scale.setScalar(0.45 + 0.55 * u);
     },
   };
 }
-/** Sand grains thrown from the shaft to the pile (active while a > 0). */
-function grains(scene) {
-  const d = dots(scene, 14, mats().sandDot, 0.035, 6);
-  d.castShadow = false;
-  return (t, a, fromY) => {
-    for (let i = 0; i < 14; i++) {
-      if (a < 0.01) {
-        setDot(d, i, 0, -99, 0, 0.0001);
+
+/**
+ * The digging basket on the rope: it goes down to the sand floor, comes up full, tips its sand onto the pile
+ * (grains fly to the pile) and goes down again. go(t, active 0–1, floorY).
+ */
+function basketRig(scene) {
+  const M = mats();
+  const g = new THREE.Group();
+  g.add(mesh(lat([[0, 0.004], [0.09, 0.004], [0.125, 0.12], [0.118, 0.12], [0.085, 0.01], [0, 0.01]], 28), M.basket));
+  const sand = mesh(new THREE.CircleGeometry(0.11, 24).rotateX(-Math.PI / 2), M.loose, false);
+  sand.position.y = 0.1;
+  g.add(sand);
+  const handle = mesh(new THREE.TorusGeometry(0.11, 0.006, 6, 24, Math.PI), M.rope, false);
+  handle.position.y = 0.12;
+  g.add(handle);
+  scene.add(g);
+  const line = ropeLine(scene);
+  const grain = dots(scene, 16, M.sandDot, 0.022, 6);
+  grain.castShadow = false;
+  const Z = -0.16, TOPY = 0.55, P0 = new V3(), P1 = new V3(0, FRAME_Y - 0.12, FRAME_Z);
+  const PER = 1.6; // one trip, s
+  return (t, act, floor) => {
+    const on = act > 0.01;
+    g.visible = line.mesh.visible = on;
+    let tipU = 0;
+    if (on) {
+      const u = fract(t / PER);
+      // 0–0.4 down, 0.4–0.5 filling, 0.5–0.85 up, 0.85–1 tip at the top.
+      const y = u < 0.4 ? lerp(TOPY, floor + 0.01, ease(u / 0.4)) : u < 0.5 ? floor + 0.01 : u < 0.85 ? lerp(floor + 0.01, TOPY, ease((u - 0.5) / 0.35)) : TOPY;
+      tipU = u >= 0.85 ? Math.sin(((u - 0.85) / 0.15) * Math.PI) : 0;
+      g.position.set(0, y, Z);
+      g.rotation.z = -0.9 * tipU;
+      sand.visible = u > 0.45 && u < 0.92;
+      P0.set(0, y + 0.13, Z);
+      line.set(P0, P1);
+    }
+    for (let i = 0; i < 16; i++) {
+      const u = fract(t / PER);
+      const f = (u - 0.86 - hash(i, 2) * 0.05) / 0.16;
+      if (!on || f < 0 || f > 1) {
+        setDot(grain, i, 0, -99, 0, 0.0001);
         continue;
       }
-      const u = fract(t * 0.9 + hash(i, 1));
-      const x0 = (hash(i, 2) - 0.5) * 0.3, z0 = -0.15 - hash(i, 3) * 0.1;
-      const x1 = 0.98 + (hash(i, 4) - 0.5) * 0.2, y1 = 0.42, z1 = -0.75;
-      setDot(d, i, lerp(x0, x1, u), lerp(fromY + 0.05, y1, u) + Math.sin(u * Math.PI) * 1.0, lerp(z0, z1, u), a);
+      const x0 = 0.12, y0 = TOPY + 0.1, x1 = 1.0 + (hash(i, 4) - 0.5) * 0.25, y1 = 0.35, z1 = -0.85 + (hash(i, 5) - 0.5) * 0.2;
+      setDot(grain, i, lerp(x0, x1, f), lerp(y0, y1, f) + Math.sin(f * Math.PI) * 0.18, lerp(Z, z1, f), 1);
     }
-    d.instanceMatrix.needsUpdate = true;
+    grain.instanceMatrix.needsUpdate = true;
   };
 }
 
-// ───────────── 1 + 18 (and 17). Hero: the finished well, a pot on a rope, the boy at the rim ─────────────
+// ───────────── 1 + 18. Hero: the finished well cut in half, a clay pot on a rope ─────────────
 function hero(c, tl, mode) {
   const M = mats();
   const scene = new THREE.Scene();
-  const w = wellSet(scene, { rings: NR, target: [0, -0.8, 0], bx: 4 });
+  const w = wellSet(scene, { rings: NR, target: [0, -0.8, 0], box: 2.6 });
   w.rings.forEach((r, j) => (r.position.y = (j - NR) * RH));
   w.fill(FINAL_FILL);
   w.pileAt(0);
-  // A wooden frame with a rope and a clay pot.
-  for (const x of [-0.62, 0.62]) box(0.08, 1.25, 0.08, M.wood, x, 0.625, -0.22, scene);
-  box(1.36, 0.08, 0.08, M.wood, 0, 1.25, -0.22, scene);
-  const wheel = mesh(new THREE.TorusGeometry(0.09, 0.025, 8, 24), M.wood);
-  wheel.position.set(0, 1.15, -0.22);
-  scene.add(wheel);
-  const pot = mesh(new THREE.LatheGeometry([[0.001, 0], [0.08, 0.01], [0.13, 0.08], [0.12, 0.16], [0.065, 0.21], [0.075, 0.25], [0.001, 0.25]].map(([r, y]) => new V2(r, y)), 32), M.pot);
+  const pot = mesh(cylUV(lat([[0.001, 0], [0.08, 0.01], [0.13, 0.08], [0.12, 0.16], [0.065, 0.21], [0.075, 0.25], [0.001, 0.25]], 32), 0.12), M.pot);
   scene.add(pot);
-  const rope = mesh(new THREE.CylinderGeometry(0.008, 0.008, 1, 6), M.rope2, false);
-  scene.add(rope);
-  const kid = boy();
-  kid.group.position.set(-0.8, 0, -1.2);
-  kid.group.rotation.y = 0.45;
-  scene.add(kid.group);
-  let keys, tName = 0;
-  if (mode === "name") {
-    keys = [{ t: c.s(0) - 0.4, p: [1.9, 0.8, 7.8], l: [0, -0.5, -0.3] }, { t: c.e(0) + 0.4, p: [1.4, 0.5, 6.9], l: [0, -0.6, -0.3] }];
-    tName = at(c, 0, 0.6);
-  } else {
-    const t0 = mode === "end" ? c.s(0) - 0.35 : 0;
-    keys = [{ t: t0, p: [1.5, 0.45, 6.2], l: [0, -0.5, -0.2] }, { t: c.e(0) + 0.3, p: [1.25, -0.05, 6.8], l: [0, -0.75, -0.2] }];
-  }
+  const line = ropeLine(scene);
+  const t0 = mode === "end" ? c.s(0) - 0.35 : 0;
+  const keys = [{ t: t0, p: [1.5, 0.25, 7.1], l: [0, -0.9, -0.2] }, { t: c.e(0) + 0.3, p: [1.25, -0.15, 7.5], l: [0, -1.0, -0.2] }];
   const P0 = new V3(-RO - 0.02, 0.02, 0), P1 = new V3(RO + 0.02, -NR * RH, 0);
+  const top = new V3(0, FRAME_Y - 0.12, FRAME_Z), knot = new V3();
   return {
     scene,
     update(t) {
       glide(keys, t, 36);
-      // The water ripples a touch; the pot bobs slowly at the water.
-      const lvl = FINAL_WATER + 0.008 * Math.sin(t * 2.2);
-      w.water(FINAL_FILL, lvl);
-      const py = FINAL_WATER - 0.12 + 0.12 * Math.sin(t * 0.9);
-      pot.position.set(0, py, -0.2);
-      rope.position.set(0, (py + 0.25 + 1.15) / 2, -0.2);
-      rope.scale.y = 1.15 - (py + 0.25);
-      wheel.rotation.z = t * 0.9;
-      kid.pose("Idle", t);
-      if (mode === "name") {
-        ui.draw.push((X, tt) => {
-          bigText(X, "2,000+ வருஷம்", 540, 380, '110px "Pop"', "#ffffff", win(t, at(c, 0, 0.05), tName - 0.05, 0.25, 0.2));
-          const a = win(t, tName, c.e(0) + 0.4, 0.2, 0.2);
-          nameTag(X, "உறைகிணறு", 540, 360, a, { font: '104px "Head"' });
-          const p = screen(new V3(0, -1.1, 0));
-          sparkles(X, p.x, p.y, 260, a, tt, 9, 17);
-        });
-        return;
-      }
+      // The water ripples a touch; the pot is lowered to the water and back, slowly.
+      w.water(FINAL_FILL, FINAL_WATER + 0.006 * Math.sin(t * 2.2));
+      const py = FINAL_WATER - 0.1 + 0.1 * Math.sin(t * 0.9);
+      pot.position.set(0, py, -0.17);
+      knot.set(0, py + 0.25, -0.17);
+      line.set(knot, top);
+      w.wheel.rotation.z = t * 0.9;
       const a = win(t, c.s(0) + 0.3, c.e(0) + 0.8, 0.25, 0.3);
       if (a < 0.003) return;
       ui.draw.push((X, tt) => {
         const p = screen(P0), q = screen(P1);
-        outline(X, p.x - 18, p.y - 18, q.x + 18, q.y + 18, a);
-        arrow(X, Math.min(q.x + 230, 960), p.y + 40, Math.PI * 0.82, 170, a, "#ff2d20", 30);
-        sparkles(X, (p.x + q.x) / 2, (p.y + q.y) / 2, 260, a, tt, 6, 21);
+        X.save();
+        X.globalAlpha = Math.min(1, a * 1.4);
+        X.lineWidth = 12;
+        X.strokeStyle = "#ff2d20";
+        X.shadowColor = "rgba(0,0,0,.35)";
+        X.shadowBlur = 10;
+        X.beginPath();
+        X.roundRect(p.x - 18, p.y - 18, q.x - p.x + 36, q.y - p.y + 36, 40);
+        X.stroke();
+        X.restore();
+        arrow(X, Math.min(q.x + 230, 930), (p.y + q.y) / 2 - 120, Math.PI * 0.82, 170, a, "#ff2d20", 30);
       });
     },
   };
 }
 
-// ───────────── 2–5. Dig: let's dig a well; sand everywhere; a plain pit; the sand slides back in ─────────────
+// ───────────── 3–5. Dig: by the Vaigai, all sand; a plain pit; the sand slides back in ─────────────
 function dig(c) {
   const M = mats();
   const scene = new THREE.Scene();
-  const w = wellSet(scene, { rings: 0, target: [0, -0.6, 0], bx: 3.5 });
+  const w = wellSet(scene, { rings: 0, target: [0, -0.6, 0], box: 2.4 });
   w.water(0, 0);
-  const throwSand = grains(scene);
-  // A dashed half circle marking the well on the ground (line 2).
-  const mark = mesh(new THREE.RingGeometry(R + 0.02, R + 0.07, 48, 1, 0, Math.PI), std(0xffffff, { roughness: 0.6, transparent: true, opacity: 0.95 }), false);
-  mark.rotation.x = -Math.PI / 2;
-  mark.position.y = 0.012;
-  scene.add(mark);
-  // Wall chunks that peel off and slide in (line 5): thin half shells on the shaft wall.
+  const basket = basketRig(scene);
+  // Wall slabs that peel off and slide in (line 5): thin half shells on the shaft wall.
   const chunks = [];
   for (let i = 0; i < 4; i++) {
     const y0 = -0.05 - i * 0.32, h = 0.3;
-    const prof = [[R - 0.08, 0], [R - 0.002, 0], [R - 0.002, h], [R - 0.08, h], [R - 0.08, 0]].map(([r, y]) => new V2(r, y));
+    const prof = [[R - 0.08, 0], [R - 0.002, 0], [R - 0.002, h], [R - 0.08, h], [R - 0.08, 0]];
     const a0 = Math.PI / 2 + (i % 2 ? 0.3 : 0.05), len = Math.PI * 0.5;
-    const m = mesh(new THREE.LatheGeometry(prof, 24, a0 + (i > 1 ? Math.PI * 0.35 : 0), len), M.loose, false);
+    const m = mesh(cylUV(lat(prof, 24, a0 + (i > 1 ? Math.PI * 0.35 : 0), len), R), M.chunk, false);
     scene.add(m);
     chunks.push({ m, y0: y0 - h, i });
   }
-  const fallG = dots(scene, 60, M.sandDot, 0.045, 6);
+  const fallG = dots(scene, 60, M.sandDot, 0.04, 6);
   fallG.castShadow = false;
   // The heap of slid-in sand on the pit floor (line 5): a half cone and its cut face.
   const HEAP = 0.38;
   const heap = new THREE.Group();
-  heap.add(mesh(new THREE.ConeGeometry(R - 0.01, HEAP, 32, 1, true, Math.PI / 2, Math.PI), M.loose, false));
-  const tri = new THREE.Shape([new V2(-R + 0.01, -HEAP / 2), new V2(R - 0.01, -HEAP / 2), new V2(0, HEAP / 2)]);
-  const triM = mesh(new THREE.ShapeGeometry(tri), M.strata, false);
+  heap.add(mesh(new THREE.ConeGeometry(R - 0.01, HEAP, 32, 1, true, Math.PI / 2, Math.PI), M.chunk, false));
+  const triM = mesh(new THREE.ShapeGeometry(new THREE.Shape([new V2(-R + 0.01, -HEAP / 2), new V2(R - 0.01, -HEAP / 2), new V2(0, HEAP / 2)])), M.cut, false);
   triM.position.z = 0.002;
   heap.add(triM);
   scene.add(heap);
-  const kid = boy();
-  kid.group.position.set(-0.8, 0, -1.0);
-  kid.group.rotation.y = 0.9;
-  scene.add(kid.group);
   const keys = [
-    { t: c.s(0) - 0.4, p: [3.0, 2.2, 7.2], l: [0, 0.05, -1.2] },
-    { t: at(c, 0, 0.55), p: [1.4, 0.8, 6.0], l: [0, -0.5, -0.4] },
-    { t: c.e(0), p: [1.3, 0.75, 5.9], l: [0, -0.5, -0.4] },
-    { t: at(c, 1, 0.5), p: [1.1, 0.95, 6.1], l: [0, -0.32, -0.4] },
-    { t: c.e(2) + 0.4, p: [0.9, 0.8, 5.8], l: [0, -0.3, -0.4] },
+    { t: c.s(0) - 0.4, p: [2.6, 2.4, 7.4], l: [0, 0.2, -3.5] },
+    { t: at(c, 0, 0.5), p: [1.6, 0.95, 6.3], l: [0, -0.45, -0.5] },
+    { t: c.e(0), p: [1.35, 0.75, 5.9], l: [0, -0.55, -0.4] },
+    { t: at(c, 1, 0.5), p: [1.1, 0.85, 5.9], l: [0, -0.45, -0.4] },
+    { t: c.e(2) + 0.4, p: [0.9, 0.75, 5.6], l: [0, -0.4, -0.4] },
   ];
   const tD0 = at(c, 1, 0.1), tD1 = at(c, 1, 0.95), DEEP = -1.45;
   const tC0 = at(c, 2, 0.08), tC1 = at(c, 2, 0.7), SHALLOW = -0.32;
@@ -568,34 +538,21 @@ function dig(c) {
       const dug = k(t, tD0, tD1), back = k(t, tC0, tC1);
       const top = lerp(0, DEEP, dug) + (SHALLOW - DEEP) * back;
       w.fill(top);
-      w.pileAt(dug);
-      mark.visible = t < tD0 + 0.6;
-      mark.material.opacity = 0.95 * (1 - k(t, tD0, tD0 + 0.6));
-      const digging = t > tD0 && t < tD1 ? 1 : 0;
-      throwSand(t, digging, top);
-      kid.blend(
-        digging
-          ? [["PickUp", 0.55 + 0.25 * Math.sin(t * 4.5), 0.85], ["Idle", t, 0.15]]
-          : t > tC0
-            ? [["RecieveHit", Math.min(t - tC0, 0.9), 0.6 * (1 - k(t, c.e(2) - 0.3, c.e(2) + 0.3))], ["Idle", t, 1 - 0.6 * (1 - k(t, c.e(2) - 0.3, c.e(2) + 0.3))]]
-            : [["Idle", t, 1]],
-      );
-      // Chunks: shown on the wall once the pit is deep, then slide down into the pit.
+      w.pileAt(0.15 + 0.85 * dug);
+      basket(t, t > tD0 - 0.3 && t < tD1 + 0.2 ? 1 : 0, top);
+      // Slabs: shown on the wall once the pit is deep, then slide down into the pit.
       chunks.forEach(({ m, y0, i }) => {
         const u = k(t, tC0 + i * 0.18, tC0 + i * 0.18 + 1.0);
-        const showWall = t > tD1 - 0.2 && u < 0.999;
-        m.visible = showWall && y0 + 0.3 > top;
         const y = lerp(y0, top - 0.25, u * u);
         m.position.y = y;
-        m.scale.set(1 - 0.5 * u, 1 - 0.5 * u, 1 - 0.5 * u);
-        m.visible = m.visible && y + 0.3 > top;
+        m.scale.setScalar(1 - 0.5 * u);
+        m.visible = t > tD1 - 0.2 && u < 0.999 && y + 0.3 > top;
       });
       // The heap grows on the pit floor as the walls slide in.
       const hg = k(t, tC0, tC0 + 0.9);
       heap.visible = hg > 0.01;
       heap.scale.set(1, Math.max(0.001, hg), 1);
       heap.position.y = top + (HEAP / 2) * hg;
-      // Falling sand grains from the walls during the slide.
       for (let i = 0; i < 60; i++) {
         const born = tC0 + hash(i, 11) * (tC1 - tC0) * 0.85;
         const u = clamp01((t - born) / 0.7);
@@ -606,13 +563,16 @@ function dig(c) {
         setDot(fallG, i, Math.sin(ang) * lerp(r0, r1, u), lerp(y0, top, u * u), Math.cos(ang) * lerp(r0, r1, u), on ? 1 : 0.0001);
       }
       fallG.instanceMatrix.needsUpdate = true;
-      ui.label("sand", "மணல்", new V3(0.95, -0.75, 0), win(t, at(c, 0, 0.45), c.e(0) + 0.3, 0.25, 0.2));
-      ui.label("river", "வைகை ஆறு", new V3(-1.2, 0.05, -13), win(t, at(c, 0, 0.1), at(c, 0, 0.75), 0.25, 0.2), "cool");
-      ui.label("pit", "குழி", new V3(0.2, top + 0.05, -0.1), win(t, at(c, 1, 0.35), c.e(1) + 0.2, 0.25, 0.2), "cool");
-      ui.label("slide", "மணல் சரியுது!", new V3(0.3, -0.45, -0.25), win(t, at(c, 2, 0.15), c.e(2) + 0.4, 0.2, 0.2), "hot");
+      ui.label("river", "வைகை ஆறு", new V3(-1.5, 0.05, -12), win(t, at(c, 0, 0.08), at(c, 0, 0.5), 0.25, 0.2), "cool");
+      ui.label("sand", "மணல்", new V3(-0.9, -0.9, 0), win(t, at(c, 0, 0.55), c.e(0) + 0.3, 0.25, 0.2));
+      ui.label("pit", "குழி", new V3(-0.15, top + 0.05, -0.1), win(t, at(c, 1, 0.35), c.e(1) + 0.15, 0.25, 0.2), "cool");
+      ui.label("slide", "மணல் சரியுது!", new V3(0.25, -0.35, -0.2), win(t, at(c, 2, 0.15), c.e(2) + 0.4, 0.2, 0.2), "hot");
       ui.draw.push((X) => {
-        const p = screen(new V3(R + 0.25, -0.15, 0)), q = screen(new V3(R + 0.25, DEEP + 0.15, 0));
-        arrow(X, p.x, p.y, Math.atan2(q.y - p.y, q.x - p.x), Math.max(140, Math.hypot(q.x - p.x, q.y - p.y)), win(t, at(c, 1, 0.3), c.e(1) + 0.1, 0.25, 0.2), "#ffffff", 30);
+        const ad = win(t, at(c, 1, 0.3), c.e(1) + 0.1, 0.25, 0.2);
+        if (ad > 0.003) {
+          const p = screen(new V3(R + 0.3, -0.15, 0)), q = screen(new V3(R + 0.3, DEEP + 0.15, 0));
+          arrow(X, p.x, p.y, Math.atan2(q.y - p.y, q.x - p.x), Math.max(140, Math.hypot(q.x - p.x, q.y - p.y)), ad, "#ffffff", 30);
+        }
         cross(X, 540, 400, 150, win(t, at(c, 2, 0.45), c.e(2) + 0.4, 0.15, 0.2));
       });
     },
@@ -623,67 +583,102 @@ function dig(c) {
 function ringScene(c) {
   const M = mats();
   const scene = new THREE.Scene();
-  scene.background = sky("#4fa3f7", "#dff1ff");
-  scene.fog = new THREE.Fog(0xdff1ff, 14, 50);
-  lights(scene, { sun: [3, 6, 5], target: [0, 0.3, -0.5], color: 0xfff3dd, power: 2.5, hemi: [0xe8f4ff, 0x8a8070, 0.95], box: 3.5, env: 0.6 });
-  const gr = mesh(new THREE.PlaneGeometry(90, 90), M.top, false);
-  gr.rotation.x = -Math.PI / 2;
-  gr.receiveShadow = true;
-  scene.add(gr);
-  for (const [x, z, r] of [[-14, -30, 9], [8, -34, 12], [20, -26, 7]]) {
-    const h = mesh(new THREE.SphereGeometry(r, 24, 14), M.hill, false);
-    h.scale.y = 0.35;
-    h.position.set(x, 0, z);
-    scene.add(h);
-  }
-  palm(scene, -2.8, -4.2, 1);
-  palm(scene, 3.0, -5.0, 1.1);
-  // The kiln: a clay dome with a dark mouth.
-  const kiln = mesh(new THREE.SphereGeometry(0.95, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2), M.kiln);
-  kiln.scale.y = 0.95;
-  kiln.position.set(-1.0, 0, -1.8);
-  scene.add(kiln);
-  const mouth = mesh(new THREE.CircleGeometry(0.3, 24, 0, Math.PI), M.kilnMouth, false);
-  mouth.position.set(-1.0, 0.0, -0.83);
+  realSky(scene, { hdri: GOLD, sunFrom: [-0.8, 1], target: [-0.2, 0.4, -0.6], box: 2.6, fog: 0.008, background: 0.02 });
+  ground(scene, "clay_floor_001", { tile: 2.2, color: 0xb89c80, fade: [16, 55] });
+  for (const [x, z, h, r] of [[-5.5, -12, 8.5, 0.4], [3.5, -14, 9.5, 2.3], [-1.5, -17, 10, 4.1], [8, -16, 9, 1.2]]) palm(scene, x, z, h, r);
+  // The kiln: a brick dome with a glowing mouth, a vent on top with a little smoke.
+  const KP = new V3(-1.05, 0, -1.9), KR = 1.15;
+  const dome = mesh(new THREE.SphereGeometry(KR, 48, 20, 0, Math.PI * 2, 0, Math.PI / 2), M.brick);
+  dome.scale.y = 0.88;
+  dome.position.copy(KP);
+  scene.add(dome);
+  blob(scene, KP.x, KP.z, 3.0, 3.0, 0.45);
+  const glowTex = (() => {
+    const cv = document.createElement("canvas");
+    cv.width = cv.height = 128;
+    const g = cv.getContext("2d");
+    g.fillStyle = "#000";
+    g.fillRect(0, 0, 128, 128);
+    const gr = g.createRadialGradient(64, 128, 4, 64, 128, 110);
+    gr.addColorStop(0, "#ffd080");
+    gr.addColorStop(0.35, "#ff6a10");
+    gr.addColorStop(0.75, "#3a0c02");
+    gr.addColorStop(1, "#000");
+    g.fillStyle = gr;
+    g.fillRect(0, 0, 128, 128);
+    const t = new THREE.CanvasTexture(cv);
+    t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  })();
+  const mouth = mesh(new THREE.CircleGeometry(0.36, 28, 0, Math.PI), new THREE.MeshStandardMaterial({ color: 0x080402, emissive: 0xffffff, emissiveMap: glowTex, emissiveIntensity: 1.4, roughness: 1 }), false);
+  mouth.position.set(KP.x, 0.002, KP.z + KR + 0.005);
   scene.add(mouth);
-  // Finished rings stacked by the kiln.
-  for (const [x, z, n] of [[0.75, -1.9, 3], [1.1, -1.15, 2]])
+  // An arch of bricks round the mouth.
+  const arch = mesh(new THREE.TorusGeometry(0.4, 0.05, 8, 24, Math.PI), M.brick);
+  arch.position.set(KP.x, 0, KP.z + KR - 0.02);
+  scene.add(arch);
+  const vent = mesh(new THREE.CircleGeometry(0.16, 20).rotateX(-Math.PI / 2), M.vent, false);
+  vent.position.set(KP.x, KR * 0.88 + 0.003, KP.z);
+  scene.add(vent);
+  for (let i = 0; i < 9; i++) {
+    const e = mesh(new THREE.DodecahedronGeometry(0.03 + hash(i, 5) * 0.02, 0), i % 3 === 2 ? M.coal : M.ember, false);
+    e.position.set(KP.x + (hash(i, 6) - 0.5) * 0.5, 0.02, KP.z + KR + 0.08 + hash(i, 7) * 0.18);
+    e.rotation.set(hash(i, 9) * 3, hash(i, 10) * 3, 0);
+    scene.add(e);
+  }
+  // Firewood by the kiln.
+  for (let i = 0; i < 5; i++) {
+    const lg = mesh(new THREE.CylinderGeometry(0.05, 0.055, 1.1, 12).rotateZ(Math.PI / 2), M.log);
+    lg.rotation.y = 0.5 + (hash(i, 2) - 0.5) * 0.2;
+    lg.position.set(-2.55 + (i % 3) * 0.11, 0.05 + Math.floor(i / 3) * 0.095, -0.75 + (i % 3) * 0.06);
+    scene.add(lg);
+  }
+  const fire = new THREE.PointLight(0xff7a30, 0, 3.2, 1.5);
+  fire.position.set(KP.x, 0.25, KP.z + KR + 0.25);
+  scene.add(fire);
+  const flames = sprites(scene, 14, { color: 0xff7a20, blending: THREE.AdditiveBlending });
+  const smoke = sprites(scene, 8, { color: 0x8a847c });
+  // Finished rings stacked by the kiln, and the hero ring in front.
+  for (const [x, z, n] of [[0.85, -1.85, 3], [1.35, -1.0, 2], [-2.3, -2.6, 2]])
     for (let j = 0; j < n; j++) {
-      const r = makeRing(false, j);
+      const r = makeRing(false, j + (x > 1 ? 1 : 0));
       r.position.set(x, j * RH, z);
+      r.rotation.y = hash(j, x * 10) * 3;
       scene.add(r);
+      if (j === 0) blob(scene, x, z, 1.1, 1.1, 0.5);
     }
-  const potter = person("Worker_Male", { height: 1.65, colors: { Skin: SKIN.brown, Shirt: 0xf2e4c8, Pants: 0x8a4b2a, Vest: 0x2a9d8f, Hat: 0xf2e4c8 } });
-  potter.group.position.set(-0.05, 0, -2.7);
-  potter.group.rotation.y = 0;
-  scene.add(potter.group);
-  // The hero ring, in front.
   const hr = makeRing(false);
   const HP = new V3(0, 0, 0.35);
   hr.position.copy(HP);
   scene.add(hr);
+  blob(scene, HP.x, HP.z, 1.1, 1.1, 0.55);
   const keys = [
-    { t: c.s(0) - 0.4, p: [0.6, 2.0, 6.3], l: [-0.1, 0.45, -1.1] },
-    { t: at(c, 0, 0.5), p: [0.5, 1.75, 5.4], l: [-0.1, 0.4, -0.8] },
-    { t: c.e(0), p: [0.45, 1.25, 4.1], l: [0, 0.3, 0.1] },
-    { t: c.e(1) + 0.4, p: [0.35, 1.1, 3.75], l: [0, 0.25, 0.25] },
+    { t: c.s(0) - 0.4, p: [-0.25, 1.55, 4.3], l: [-0.95, 0.55, -1.6] },
+    { t: at(c, 0, 0.45), p: [-0.2, 1.45, 3.9], l: [-0.85, 0.5, -1.4] },
+    { t: c.e(0), p: [0.42, 1.25, 4.1], l: [0.05, 0.3, 0.1] },
+    { t: c.e(1) + 0.4, p: [0.2, 1.15, 4.0], l: [-0.08, 0.25, 0.3] },
   ];
-  const tR0 = at(c, 0, 0.5), tR1 = at(c, 0, 0.85);
+  const tR = at(c, 0, 0.62);
   return {
     scene,
     update(t) {
       glide(keys, t, 36);
-      potter.pose("Idle", t);
-      const g = k(t, tR0, tR1);
-      hr.visible = g > 0.001;
-      hr.scale.setScalar(Math.max(0.001, g));
-      hr.rotation.y = t * 0.35;
-      ui.label("kiln", "சூளை", new V3(-1.0, 1.0, -1.8), win(t, at(c, 0, 0.15), c.e(0) + 0.2, 0.25, 0.2), "hot");
-      ui.label("ring", "சுட்ட மண் வளையம்", new V3(0, RH + 0.05, 0.35), win(t, tR1 - 0.1, c.e(0) + 0.3, 0.25, 0.2), "good");
+      fire.intensity = 3.2 + 0.6 * Math.sin(t * 11) + 0.35 * Math.sin(t * 23 + 1);
+      flames.forEach((s, i) => {
+        const u = fract(t * (0.7 + hash(i, 11) * 0.5) + hash(i, 12));
+        setSprite(s, KP.x + (hash(i, 13) - 0.5) * 0.45, 0.05 + u * 0.32, KP.z + KR + 0.04, 0.12 + (1 - u) * 0.14, 0.75 * Math.sin(u * Math.PI));
+      });
+      smoke.forEach((s, i) => {
+        const u = fract(t * 0.16 + hash(i, 21));
+        setSprite(s, KP.x + u * 0.5 + (hash(i, 22) - 0.5) * 0.15, KR * 0.88 + 0.1 + u * 1.6, KP.z + (hash(i, 23) - 0.5) * 0.2, 0.3 + u * 0.8, 0.32 * Math.sin(u * Math.PI));
+      });
+      hr.rotation.y = t * 0.25;
+      ui.label("kiln", "சூளை", new V3(KP.x, KR * 0.88 + 0.05, KP.z), win(t, at(c, 0, 0.12), tR + 0.2, 0.25, 0.2), "hot");
+      ui.label("ring", "சுட்ட மண் வளையம்", new V3(0, RH + 0.05, HP.z), win(t, tR, c.e(0) + 0.25, 0.25, 0.2), "good");
       ui.draw.push((X) => {
-        const a1 = win(t, at(c, 1, 0.1), c.e(1) + 0.4, 0.25, 0.2), a2 = win(t, at(c, 1, 0.45), c.e(1) + 0.4, 0.25, 0.2);
-        dim(X, screen(new V3(-RO, RH + 0.14, HP.z)), screen(new V3(RO, RH + 0.14, HP.z)), "77 cm", a1, -1);
-        dim(X, screen(new V3(-RO - 0.12, 0, HP.z)), screen(new V3(-RO - 0.12, RH, HP.z)), "44 cm", a2, -1);
+        const a1 = win(t, at(c, 1, 0.08), c.e(1) + 0.4, 0.25, 0.2), a2 = win(t, at(c, 1, 0.5), c.e(1) + 0.4, 0.25, 0.2);
+        dim(X, screen(new V3(-RO, RH + SP + 0.12, HP.z)), screen(new V3(RO, RH + SP + 0.12, HP.z)), "77 cm", a1, [0, -44]);
+        dim(X, screen(new V3(-RO - 0.07, 0, HP.z + 0.2)), screen(new V3(-RO - 0.07, RH, HP.z + 0.2)), "44 cm", a2, [130, 22]);
       });
     },
   };
@@ -691,32 +686,31 @@ function ringScene(c) {
 
 // ───────────── 8–13. Sink: ring in, dig inside, it sinks, new ring on top; sand held; the lock; water ─────────────
 function sink(c) {
+  const M = mats();
   const scene = new THREE.Scene();
-  const w = wellSet(scene, { rings: NR, target: [0, -1.1, 0], bx: 4 });
-  const throwSand = grains(scene);
-  const kid = boy();
-  kid.group.position.set(-0.8, 0, -1.0);
-  kid.group.rotation.y = 0.9;
-  scene.add(kid.group);
-  const seep = dots(scene, 18, mats().waterDot, 0.03, 8);
+  const w = wellSet(scene, { rings: NR, target: [0, -1.1, 0], box: 2.8 });
+  const basket = basketRig(scene);
+  const seep = dots(scene, 22, M.waterDot, 0.026, 8);
   seep.castShadow = false;
-  // Ring 0 is set in a shallow pit (line 8), then 4 rounds: place a ring on top, dig, the stack sinks one ring.
-  const T0 = at(c, 0, 0.55), T1 = at(c, 2, 0.85), L = (T1 - T0) / (NR - 1);
-  const place = (j) => (j === 0 ? [at(c, 0, 0.08), at(c, 0, 0.4)] : [T0 + (j - 1) * L, T0 + (j - 1) * L + 0.32 * L]);
-  const sinkWin = (j) => [T0 + (j - 1) * L + 0.3 * L, T0 + j * L];
-  const J = (RO + RI) / 2;
+  // Ropes that lower each new ring from the beam.
+  const ropes = [ropeLine(scene, 0.006), ropeLine(scene, 0.006)];
+  // Rings land exactly on the knock cues of the script (line 8: 0.4, 0.756; line 9: 0.213, 0.763; line 10: 0.28).
+  const LAND = [at(c, 0, 0.4), at(c, 0, 0.756), at(c, 1, 0.213), at(c, 1, 0.763), at(c, 2, 0.28)];
+  const DROP = 0.42;
+  const sinkWin = (j) => [LAND[j - 1] + 0.12, LAND[j] - DROP - 0.03]; // the stack goes down one ring before ring j comes
   const JOINT = new V3(RM + 0.012, -3 * RH, 0);
   const keys = [
-    { t: c.s(0) - 0.4, p: [1.1, 0.9, 5.4], l: [0, -0.3, -0.3] },
-    { t: at(c, 0, 0.6), p: [1.0, 0.8, 5.9], l: [0, -0.45, -0.3] },
-    { t: c.e(1), p: [1.2, 0.3, 7.2], l: [0, -0.85, -0.3] },
-    { t: c.e(2), p: [1.3, 0.1, 8.0], l: [0, -1.0, -0.3] },
-    { t: c.e(3), p: [1.2, 0.0, 8.0], l: [0, -1.0, -0.3] },
-    { t: at(c, 4, 0.25), p: [RM + 0.32, -1.2, 1.05], l: [RM, -1.32, 0] },
-    { t: c.e(4), p: [RM + 0.28, -1.22, 0.95], l: [RM, -1.32, 0] },
-    { t: at(c, 5, 0.35), p: [1.0, -1.45, 4.6], l: [0, -1.9, -0.3] },
-    { t: c.e(5) + 0.4, p: [1.0, -1.3, 5.2], l: [0, -1.7, -0.3] },
+    { t: c.s(0) - 0.4, p: [1.1, 0.75, 5.5], l: [0, -0.4, -0.3] },
+    { t: at(c, 0, 0.6), p: [1.0, 0.6, 5.9], l: [0, -0.55, -0.3] },
+    { t: c.e(1), p: [1.2, 0.2, 7.3], l: [0, -0.9, -0.3] },
+    { t: c.e(2), p: [1.3, 0.05, 8.0], l: [0, -1.05, -0.3] },
+    { t: c.e(3), p: [1.2, -0.05, 8.0], l: [0, -1.05, -0.3] },
+    { t: at(c, 4, 0.25), p: [0.62, -1.22, 1.55], l: [0.3, -1.3, 0] },
+    { t: c.e(4), p: [0.58, -1.24, 1.4], l: [0.3, -1.3, 0] },
+    { t: at(c, 5, 0.35), p: [1.0, -1.4, 4.7], l: [0, -1.95, -0.3] },
+    { t: c.e(5) + 0.4, p: [1.0, -1.25, 5.3], l: [0, -1.75, -0.3] },
   ];
+  const rp = [new V3(), new V3()], top = new V3(0, FRAME_Y - 0.12, FRAME_Z);
   return {
     scene,
     update(t) {
@@ -726,297 +720,90 @@ function sink(c) {
       const deeper = 0.25 * k(t, c.s(5), at(c, 5, 0.3));
       const fillTop = -RH - s - deeper;
       w.fill(fillTop);
-      const lift = 0.07 * (k(t, at(c, 4, 0.15), at(c, 4, 0.4)) - k(t, at(c, 4, 0.5), at(c, 4, 0.8)));
-      let newest = -1;
+      // Line 12: the rings above the joint lift a little and settle back: the lip goes into the socket.
+      const lift = 0.1 * (k(t, at(c, 4, 0.12), at(c, 4, 0.35)) - k(t, at(c, 4, 0.48), at(c, 4, 0.75)));
+      let newest = -1, dropping = -1;
       w.rings.forEach((r, j) => {
-        const [p0, p1] = place(j);
-        const d = k(t, p0, p1);
-        r.visible = d > 0.001;
-        if (d > 0.001) newest = j;
-        r.position.y = -RH - s + j * RH + (1 - d) * 0.9 + (j >= 2 ? lift : 0);
+        const d = k(t, LAND[j] - DROP, LAND[j]);
+        r.visible = t > LAND[j] - DROP - 0.01;
+        if (r.visible) newest = j;
+        if (d > 0 && d < 1) dropping = j;
+        r.position.y = -RH - s + j * RH + (1 - d) * 0.75 + (j >= 2 ? lift : 0);
+      });
+      // The ring being lowered hangs from two ropes.
+      ropes.forEach((rr, i) => {
+        if (dropping < 0) return rr.set(top, top);
+        const y = w.rings[dropping].position.y + RH;
+        rp[i].set((i ? 1 : -1) * 0.3, y, -0.2);
+        rr.set(rp[i], top);
       });
       // Water at the end (line 13).
       const lvl = lerp(FINAL_FILL, FINAL_WATER, k(t, at(c, 5, 0.3), at(c, 5, 0.9)));
       w.water(FINAL_FILL, lvl);
-      for (let i = 0; i < 18; i++) {
+      for (let i = 0; i < 22; i++) {
         const u = fract(t * 0.5 + hash(i, 21));
         const on = t > at(c, 5, 0.25) && t < c.e(5) + 0.5;
-        setDot(seep, i, (hash(i, 22) - 0.5) * 0.55, lerp(-HD + 0.2, FINAL_FILL, u), 0.02, on ? 1 : 0.0001);
+        setDot(seep, i, (hash(i, 22) - 0.5) * 0.55, lerp(-HD + 0.15, Math.min(lvl, FINAL_FILL + 0.05), u), 0.02, on ? 1 : 0.0001);
       }
       seep.instanceMatrix.needsUpdate = true;
-      // Digging while the stack sinks.
+      // Digging inside while the stack sinks (line 8 on) and the last bit deeper (line 13).
       let dig = 0;
-      for (let j = 1; j < NR; j++) {
-        const [a, b] = sinkWin(j);
-        if (t > a && t < b) dig = 1;
-      }
-      if (t > c.s(5) && t < at(c, 5, 0.3)) dig = 1;
-      throwSand(t, dig, fillTop);
+      if (t > LAND[0] + 0.1 && t < LAND[NR - 1] - 0.1) dig = 1;
+      if (t > c.s(5) - 0.4 && t < at(c, 5, 0.32)) dig = 1;
+      basket(t, dig, fillTop);
       w.pileAt(0.35 + 0.65 * clamp01(s / ((NR - 1) * RH)));
-      kid.blend(dig ? [["PickUp", 0.55 + 0.25 * Math.sin(t * 4.5), 0.85], ["Idle", t, 0.15]] : [["Idle", t, 1]]);
       // Labels and icons.
-      ui.label("first", "முதல் வளையம்", new V3(RO, 0.02, 0), win(t, at(c, 0, 0.14), place(1)[0] + 0.05, 0.2, 0.15), "good");
-      if (newest >= 1) {
+      ui.label("first", "முதல் வளையம்", new V3(-RO, 0.02, 0), win(t, LAND[0] - 0.1, LAND[1] - DROP, 0.2, 0.15), "good");
+      ui.label("inside", "உள்ள மணல் மட்டும்", new V3(0.12, fillTop + 0.02, -0.05), win(t, at(c, 0, 0.6), LAND[1] - DROP - 0.05, 0.2, 0.15), "cool");
+      if (newest >= 1 && t < c.e(2) + 0.2) {
         const r = w.rings[newest];
-        ui.label("new", "புது வளையம்", new V3(-RO, r.position.y + RH, 0), win(t, place(newest)[0] + 0.1, Math.min(place(newest)[1] + 1.1, c.e(2)), 0.2, 0.2), "good");
+        ui.label("new", "புது வளையம்", new V3(-RO, r.position.y + RH, 0), win(t, LAND[newest] - 0.15, Math.min(LAND[newest] + 1.1, c.e(2) + 0.2), 0.2, 0.2), "good");
       }
-      ui.label("push", "மணல் தள்ளுது", new V3(-0.95, -0.5, 0), win(t, at(c, 3, 0.1), c.e(3) + 0.2, 0.25, 0.2), "hot");
-      ui.label("hold", "வளையம் தாங்குது", new V3(RO, -1.85, 0), win(t, at(c, 3, 0.45), c.e(3) + 0.2, 0.25, 0.2), "good");
-      ui.label("lock", "பூட்டு", JOINT.clone().add(new V3(0.02, 0.03, 0)), win(t, at(c, 4, 0.45), c.e(4) + 0.1, 0.25, 0.15), "good");
-      ui.label("spring", "ஊத்து தண்ணி", new V3(0.25, -2.6, 0), win(t, at(c, 5, 0.3), c.e(5) + 0.4, 0.25, 0.2), "cool");
-      ui.draw.push((X, tt) => {
-        // Line 9–10: the stack goes down.
-        const ad = win(t, at(c, 1, 0.2), c.e(2) + 0.2, 0.25, 0.2);
+      ui.label("push", "மணல் தள்ளுது", new V3(-1.0, -0.45, 0), win(t, at(c, 3, 0.1), c.e(3) + 0.2, 0.25, 0.2), "hot");
+      ui.label("hold", "வளையம் தாங்குது", new V3(RO + 0.02, 0.02, 0), win(t, at(c, 3, 0.45), c.e(3) + 0.2, 0.25, 0.2), "good");
+      ui.label("lock", "பூட்டு", JOINT.clone().add(new V3(-0.03, 0.06, 0)), win(t, at(c, 4, 0.45), c.e(4) + 0.1, 0.25, 0.15), "good");
+      ui.label("spring", "ஊத்து தண்ணி", new V3(-0.2, -2.6, 0.02), win(t, at(c, 5, 0.3), c.e(5) + 0.4, 0.25, 0.2), "cool");
+      ui.draw.push((X) => {
+        // Lines 9–10: the stack goes down.
+        const ad = win(t, at(c, 1, 0.05), c.e(2) + 0.2, 0.25, 0.2);
         if (ad > 0.003) {
-          const p = screen(new V3(RO + 0.35, -0.1, 0)), q = screen(new V3(RO + 0.35, -1.0, 0));
+          const p = screen(new V3(RO + 0.32, -0.15, 0)), q = screen(new V3(RO + 0.32, -1.05, 0));
           arrow(X, p.x, p.y, Math.PI / 2, Math.max(150, q.y - p.y), ad, "#ffffff", 30);
         }
         // Line 11: sand pushes from both sides and stops at the rings.
         const ap = win(t, at(c, 3, 0.05), c.e(3) + 0.2, 0.25, 0.2);
         if (ap > 0.003)
-          for (const y of [-0.55, -1.15, -1.75])
+          for (const y of [-0.7, -1.2, -1.75])
             for (const sd of [-1, 1]) {
               const nudge = 0.04 * Math.sin(t * 3 + y * 4);
               const p = screen(new V3(sd * (1.05 + nudge), y, 0)), q = screen(new V3(sd * (RO + 0.04), y, 0));
               arrow(X, p.x, p.y, Math.atan2(q.y - p.y, q.x - p.x), Math.hypot(q.x - p.x, q.y - p.y), ap, "#ff8a1f", 26);
             }
-        tick(X, 540, 360, 120, win(t, at(c, 3, 0.55), c.e(3) + 0.2, 0.15, 0.2));
+        tick(X, 840, 330, 120, win(t, at(c, 3, 0.55), c.e(3) + 0.2, 0.15, 0.2));
         // Line 12: a circle on the lock.
         const al = win(t, at(c, 4, 0.2), c.e(4) + 0.1, 0.2, 0.15);
         if (al > 0.003) {
           const p = screen(JOINT);
-          const r = 150;
           X.save();
           X.globalAlpha = Math.min(1, al * 1.4);
           X.lineWidth = 12;
           X.strokeStyle = "#ff2d20";
           X.beginPath();
-          X.arc(p.x, p.y, r, 0, Math.PI * 2);
+          X.arc(p.x, p.y, 150, 0, Math.PI * 2);
           X.stroke();
           X.restore();
         }
-        tick(X, 540, 360, 120, win(t, at(c, 5, 0.75), c.e(5) + 0.4, 0.15, 0.2));
+        tick(X, 800, 520, 120, win(t, at(c, 5, 0.75), c.e(5) + 0.4, 0.15, 0.2));
       });
     },
   };
 }
 
-// ───────────── 14. Map: Keezhadi near Madurai, Sivaganga district, by the Vaigai ─────────────
-function mapScene(c) {
-  const M = mats();
-  const scene = new THREE.Scene();
-  scene.background = sky("#4fa3f7", "#dff1ff");
-  lights(scene, { sun: [2, 6, 3], target: [0, 0, 0], color: 0xffffff, power: 2.2, hemi: [0xffffff, 0x8a93a6, 0.9], box: 3, env: 0.55 });
-  const board = mesh(new THREE.BoxGeometry(4.4, 0.12, 4.4), M.land);
-  board.position.y = -0.06;
-  scene.add(board);
-  box(4.6, 0.3, 4.6, M.board, 0, -0.27, 0, scene);
-  // Sivaganga district: a tinted patch to the east.
-  const dist = new THREE.Shape();
-  [[-0.15, -0.55], [1.2, -0.75], [2.15, -0.3], [2.15, 2.15], [0.5, 2.15], [-0.35, 1.0], [-0.1, 0.3]].forEach(([x, z], i) => (i ? dist.lineTo(x, z) : dist.moveTo(x, z)));
-  const dm = mesh(new THREE.ShapeGeometry(dist), M.district, false);
-  dm.rotation.x = Math.PI / 2;
-  dm.position.y = 0.003;
-  dm.receiveShadow = true;
-  scene.add(dm);
-  // The Vaigai: from the hills (west) through Madurai to the east.
-  const river = new THREE.CatmullRomCurve3([new V3(-2.15, 0.01, -1.4), new V3(-1.4, 0.01, -0.95), new V3(-0.7, 0.01, -0.45), new V3(0.1, 0.01, -0.05), new V3(0.9, 0.01, 0.45), new V3(1.6, 0.01, 1.2), new V3(2.15, 0.01, 1.7)]);
-  const green = mesh(new THREE.TubeGeometry(river, 64, 0.16, 8, false), M.landGreen, false);
-  green.scale.y = 0.05;
-  scene.add(green);
-  const riv = mesh(new THREE.TubeGeometry(river, 64, 0.05, 8, false), M.river, false);
-  riv.scale.y = 0.3;
-  riv.position.y = 0.006;
-  scene.add(riv);
-  // Madurai: a little temple tower.
-  const MP = new V3(-0.85, 0, -0.75);
-  const gop = new THREE.Group();
-  for (let i = 0; i < 5; i++) {
-    const s = 0.34 - i * 0.055;
-    const b = mesh(new THREE.BoxGeometry(s, 0.1, s * 0.6), M.gop[i % 5]);
-    b.position.y = 0.05 + i * 0.1;
-    gop.add(b);
-  }
-  const top = mesh(new THREE.SphereGeometry(0.04, 12, 8), M.gop[0]);
-  top.position.y = 0.55;
-  gop.add(top);
-  gop.position.copy(MP);
-  scene.add(gop);
-  // Keezhadi: a pin and a tiny ring well.
-  const KP = new V3(0.3, 0, 0.32);
-  const pin = new THREE.Group();
-  const cone = mesh(new THREE.ConeGeometry(0.06, 0.28, 16), M.pin);
-  cone.rotation.x = Math.PI;
-  cone.position.y = 0.14;
-  const head = mesh(new THREE.SphereGeometry(0.09, 20, 14), M.pin);
-  head.position.y = 0.32;
-  pin.add(cone, head);
-  pin.position.copy(KP);
-  scene.add(pin);
-  const mini = new THREE.Group();
-  for (let j = 0; j < 2; j++) {
-    const r = makeRing(false, j);
-    r.position.y = j * RH;
-    mini.add(r);
-  }
-  mini.scale.setScalar(0.22);
-  mini.position.set(KP.x + 0.28, 0, KP.z + 0.08);
-  scene.add(mini);
-  const keys = [
-    { t: c.s(0) - 0.4, p: [0.15, 6.6, 3.0], l: [0.0, 0, -0.2] },
-    { t: c.e(0) + 0.4, p: [0.1, 5.9, 2.6], l: [0.0, 0, -0.15] },
-  ];
-  const tK = at(c, 0, 0.05), tM = at(c, 0, 0.35), tD = at(c, 0, 0.6);
-  return {
-    scene,
-    update(t) {
-      glide(keys, t, 38);
-      const u = k(t, tK, tK + 0.45);
-      pin.visible = u > 0.001;
-      pin.position.y = (1 - u) * 0.5;
-      pin.scale.setScalar(Math.max(0.001, u));
-      const g = k(t, tM - 0.2, tM + 0.3);
-      gop.scale.set(1, Math.max(0.001, g), 1);
-      gop.visible = g > 0.001;
-      ui.label("kz", "கீழடி", KP.clone().add(new V3(0, 0.42, 0)), win(t, tK + 0.2, c.e(0) + 0.4, 0.25, 0.2), "good");
-      ui.label("md", "மதுரை", MP.clone().add(new V3(0, 0.6, 0)), win(t, tM, c.e(0) + 0.4, 0.25, 0.2));
-      ui.label("dist", "சிவகங்கை மாவட்டம்", new V3(1.35, 0.02, -0.35), win(t, tD, c.e(0) + 0.4, 0.25, 0.2), "cool");
-      ui.label("vg", "வைகை ஆறு", new V3(1.75, 0.02, 1.4), win(t, at(c, 0, 0.2), c.e(0) + 0.4, 0.25, 0.2), "cool");
-      ui.draw.push((X) => {
-        const a = win(t, tM + 0.3, c.e(0) + 0.4, 0.25, 0.2);
-        if (a < 0.003) return;
-        const p = screen(MP), q = screen(KP);
-        X.save();
-        X.globalAlpha = Math.min(1, a * 1.4);
-        X.setLineDash([22, 16]);
-        X.lineCap = "round";
-        for (const [lw, col] of [[14, "#14213d"], [7, "#ffffff"]]) {
-          X.lineWidth = lw;
-          X.strokeStyle = col;
-          X.beginPath();
-          X.moveTo(p.x, p.y);
-          X.lineTo(q.x, q.y);
-          X.stroke();
-        }
-        X.restore();
-        bigText(X, "12 km", (p.x + q.x) / 2 - 120, (p.y + q.y) / 2 + 70, '64px "Pop"', "#ffd23c", a);
-      });
-    },
-  };
-}
-
-// ───────────── 15–16. Site: the excavation, brick walls, a drain, a marked pot; ring wells ─────────────
-const TD = 1.0; // trench depth
-const TA = [-1.1, 1.1, -1.4, 0.6]; // trench A x0, x1, z0, z1 (front)
-const TB = [-1.1, 1.1, -4.4, -2.3]; // trench B (back)
-function siteScene(c) {
-  const M = mats();
-  const scene = new THREE.Scene();
-  scene.background = sky("#4fa3f7", "#dff1ff");
-  scene.fog = new THREE.Fog(0xdff1ff, 22, 70);
-  lights(scene, { sun: [4, 8, 6], target: [0, -0.6, -1.8], color: 0xfff3dd, power: 2.5, hemi: [0xe8f4ff, 0x8a8070, 0.95], box: 4.5, env: 0.6 });
-  // Ground with two square trenches.
-  const s = new THREE.Shape();
-  s.moveTo(-18, -26);
-  s.lineTo(18, -26);
-  s.lineTo(18, 22);
-  s.lineTo(-18, 22);
-  s.lineTo(-18, -26);
-  for (const [x0, x1, z0, z1] of [TA, TB]) {
-    const h = new THREE.Path();
-    h.moveTo(x0, z0);
-    h.lineTo(x0, z1);
-    h.lineTo(x1, z1);
-    h.lineTo(x1, z0);
-    h.lineTo(x0, z0);
-    s.holes.push(h);
-  }
-  const gnd = mesh(new THREE.ExtrudeGeometry(s, { depth: TD, bevelEnabled: false }), [M.top, M.strata]);
-  gnd.rotation.x = Math.PI / 2;
-  scene.add(gnd);
-  const floor = mesh(new THREE.PlaneGeometry(40, 40), M.floor, false);
-  floor.rotation.x = -Math.PI / 2;
-  floor.position.y = -TD;
-  floor.receiveShadow = true;
-  scene.add(floor);
-  palm(scene, -3.4, -6.5, 1.2);
-  palm(scene, 3.6, -7.5, 1.1);
-  hut(scene, 4.8, -10, 0.4);
-  // Corner stakes.
-  for (const [x0, x1, z0, z1] of [TA, TB])
-    for (const [x, z] of [[x0, z0], [x0, z1], [x1, z0], [x1, z1]]) box(0.05, 0.4, 0.05, M.stake, x, 0.2, z, scene);
-  // Trench A: brick walls (an L), a small brick drain, a pot with marks.
-  const yF = -TD;
-  const bw1 = box(1.7, 0.5, 0.24, M.brick, 0.1, yF + 0.25, -1.05, scene);
-  const bw2 = box(0.24, 0.5, 1.0, M.brick, -0.83, yF + 0.25, -0.43, scene);
-  const drain = new THREE.Group();
-  drain.add(box(1.5, 0.12, 0.08, M.brick, 0, 0.06, -0.12));
-  drain.add(box(1.5, 0.12, 0.08, M.brick, 0, 0.06, 0.12));
-  drain.add(box(1.5, 0.02, 0.32, M.brick, 0, 0.01, 0));
-  drain.position.set(0.15, yF, 0.25);
-  scene.add(drain);
-  const pot = mesh(new THREE.LatheGeometry([[0.001, 0], [0.1, 0.01], [0.17, 0.1], [0.16, 0.2], [0.09, 0.27], [0.1, 0.31], [0.001, 0.31]].map(([r, y]) => new V2(r, y)), 36), M.potMarks);
-  pot.position.set(-0.45, yF, -0.65);
-  pot.rotation.y = -0.6;
-  scene.add(pot);
-  const digger = person("Worker_Female", { height: 1.55, colors: { Skin: SKIN.wheat, Shirt: 0xe2456a, Pants: 0x2b3a55, Hair: 0x1a1210, Vest: 0xffc23a } });
-  digger.group.position.set(0.35, yF, -0.2);
-  digger.group.rotation.y = 2.3;
-  scene.add(digger.group);
-  // Trench B: two ring wells standing up from the trench floor.
-  const WELLS = [new V3(-0.45, yF, -3.55), new V3(0.5, yF, -2.95)];
-  const wellWater = [];
-  WELLS.forEach((p) => {
-    for (let j = 0; j < 2; j++) {
-      const r = makeRing(false, j);
-      r.position.set(p.x, p.y + j * RH, p.z);
-      scene.add(r);
-    }
-    const inner = mesh(new THREE.CircleGeometry(RI - 0.004, 40), M.loose, false);
-    inner.rotation.x = -Math.PI / 2;
-    inner.position.set(p.x, p.y + 0.3, p.z);
-    scene.add(inner);
-    const wt = mesh(new THREE.CircleGeometry(RI - 0.004, 40), M.water, false);
-    wt.rotation.x = -Math.PI / 2;
-    wt.position.set(p.x, p.y + 0.3, p.z);
-    scene.add(wt);
-    wellWater.push(wt);
-  });
-  const boss = person("Worker_Male", { height: 1.7, colors: { Skin: SKIN.brown, Shirt: 0xffffff, Pants: 0x2b6cb0, Vest: 0xff8a1f, Hat: 0xf2e4c8 } });
-  boss.group.position.set(1.65, 0, -1.85);
-  boss.group.rotation.y = -1.9;
-  scene.add(boss.group);
-  const keys = [
-    { t: c.s(0) - 0.4, p: [0.6, 3.9, 4.6], l: [0, -0.8, -1.0] },
-    { t: c.e(0), p: [0.4, 3.6, 3.8], l: [0, -0.9, -0.9] },
-    { t: at(c, 1, 0.3), p: [0.5, 3.0, 0.3], l: [0, -0.9, -3.2] },
-    { t: c.e(1) + 0.4, p: [0.4, 2.8, 0.1], l: [0, -0.9, -3.25] },
-  ];
-  const tB = at(c, 0, 0.3), tDr = at(c, 0, 0.5), tP = at(c, 0, 0.68);
-  const tW = at(c, 1, 0.12), tS = at(c, 1, 0.55);
-  return {
-    scene,
-    update(t) {
-      glide(keys, t, 38);
-      digger.blend([["PickUp", 0.6 + 0.2 * Math.sin(t * 3), 0.7], ["Idle", t, 0.3]]);
-      boss.pose("Idle", t);
-      const f = k(t, tW, tW + 1.0);
-      wellWater[0].position.y = WELLS[0].y + lerp(0.3, 0.68, f);
-      wellWater[0].visible = f > 0.01;
-      wellWater[1].visible = false;
-      ui.label("bw", "செங்கல் கட்டடம்", new V3(0.55, yF + 0.5, -1.05), win(t, tB, c.e(0) + 0.3, 0.25, 0.2));
-      ui.label("dr", "வாய்க்கால்", new V3(-0.35, yF + 0.12, 0.25), win(t, tDr, c.e(0) + 0.3, 0.25, 0.2), "cool");
-      ui.label("pot", "தமிழி எழுத்து பானை", new V3(-0.45, yF + 0.32, -0.65), win(t, tP, c.e(0) + 0.3, 0.25, 0.2), "good");
-      ui.label("store", "தண்ணி சேமிக்க", WELLS[0].clone().add(new V3(0, 2 * RH + 0.05, 0)), win(t, tW + 0.3, c.e(1) + 0.4, 0.25, 0.2), "cool");
-      ui.label("soak", "கழிவு நீர் குழி?", WELLS[1].clone().add(new V3(0.1, 2 * RH + 0.05, 0)), win(t, tS, c.e(1) + 0.4, 0.25, 0.2), "hot");
-    },
-  };
-}
-
-/** Thumbnail: the finished well from the name shot (no labels). */
+/** Thumbnail: the finished well from the hook shot (no labels). */
 export const THUMB = {
-  at: 1.2,
+  at: 1.6,
   y: 130,
+  shift: 0.2,
   lines: [
     { text: "கீழடி கிணறு ஏன்", kind: "ink", size: 92 },
     { text: "<em>வளையம்</em> வளையமா?", kind: "banner", size: 100 },
@@ -1027,10 +814,7 @@ export const THUMB = {
 export const SCENES = {
   hook: (c, tl) => hero(c, tl, "start"),
   outro: (c, tl) => hero(c, tl, "end"),
-  name: (c, tl) => hero(c, tl, "name"),
   dig,
   ring: ringScene,
   sink,
-  map: mapScene,
-  site: siteScene,
 };
