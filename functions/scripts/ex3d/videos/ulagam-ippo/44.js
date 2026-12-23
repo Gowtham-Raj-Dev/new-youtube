@@ -1086,9 +1086,9 @@ export const THUMB = {
   y: 130,
   shift: 0.24,
   lines: [
-    { text: "மேல இருந்து கீழ", kind: "ink", size: 92 },
-    { text: "<em>செதுக்கின</em> கோயில்!", kind: "banner", size: 96 },
-    { text: "வாங்க <em>பாக்கலாம்</em>", kind: "banner", size: 72, y: 0, color: "#0b1d4a", stroke: "#030a1f", tilt: 0.025 },
+    { text: "மாமல்லபுரம் கோயில்ல", kind: "ink", size: 92 },
+    { text: "ஒரு கல்லு கூட <em>அடுக்கல!</em>", kind: "banner", size: 96 },
+    { text: "ஒரே பாறையில <em>செதுக்கினது!</em>", kind: "banner", size: 70, y: 0, color: "#0b1d4a", stroke: "#030a1f", tilt: 0.025 },
   ],
 };
 

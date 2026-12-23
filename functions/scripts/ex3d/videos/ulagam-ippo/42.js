@@ -905,9 +905,9 @@ export const THUMB = {
   y: 130,
   shift: 0.22,
   lines: [
-    { text: "இந்த குடிசைக்கு ஏன்", kind: "ink", size: 92 },
+    { text: "தோடர் குடிசைக்கு ஏன்", kind: "ink", size: 92 },
     { text: "இவ்ளோ <em>சின்ன கதவு?</em>", kind: "banner", size: 100 },
-    { text: "வாங்க <em>பாக்கலாம்</em>", kind: "banner", size: 72, y: 0, color: "#0b1d4a", stroke: "#030a1f", tilt: 0.025 },
+    { text: "<em>தவழ்ந்து தான்</em> உள்ள போகணும்!", kind: "banner", size: 70, y: 0, color: "#0b1d4a", stroke: "#030a1f", tilt: 0.025 },
   ],
 };
 

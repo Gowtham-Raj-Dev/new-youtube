@@ -816,9 +816,9 @@ export const THUMB = {
   at: 3.2,
   shift: 0.26,
   lines: [
-    { text: "சிலையை ஏன்", kind: "ink", size: 100 },
+    { text: "சுவாமிமலை சிலையை ஏன்", kind: "ink", size: 92 },
     { text: "<em>நெருப்புல</em> போடுறாங்க?", kind: "banner", size: 96 },
-    { text: "வாங்க <em>பாக்கலாம்</em>", kind: "banner", size: 72, y: 0, color: "#0b1d4a", stroke: "#030a1f", tilt: 0.025 },
+    { text: "உள்ள இருக்கும் <em>மெழுகு ரகசியம்!</em>", kind: "banner", size: 70, y: 0, color: "#0b1d4a", stroke: "#030a1f", tilt: 0.025 },
   ],
 };
 
