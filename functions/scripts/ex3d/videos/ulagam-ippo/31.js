@@ -322,23 +322,36 @@ function rig(scene, { pullers = 3, groundMat = null } = {}) {
   man.pose("Walk_Carry", 0.3);
   headOf(man)?.scale.setScalar(HEAD);
   g.updateMatrixWorld(true);
-  const hb = man.bones(/hand/i);
-  const hp = hb.length ? hb.reduce((s, b) => s.add(b.p), new V3()).multiplyScalar(1 / hb.length) : new V3(1.42, 1.3, 0);
-  g.worldToLocal(hp);
+  // His two fists (bones "Fist.L"/"Fist.R", loaded as FistL/FistR), sledge-local: the jar sits between them.
+  const fists = man.bones(/fist/i).map((b) => g.worldToLocal(b.p.clone()));
+  if (fists.length < 2) throw new Error("31: pourer fist bones not found");
+  const hp = fists[0].clone().add(fists[1]).multiplyScalar(0.5);
+  const hAxis = fists[1].clone().sub(fists[0]);
+  const gap = hAxis.length();
+  hAxis.normalize();
+  if (hAxis.z < 0) hAxis.negate();
   const jarG = new THREE.Group();
   const prof = [[0.001, 0], [0.12, 0.005], [0.19, 0.06], [0.235, 0.17], [0.225, 0.29], [0.16, 0.38], [0.095, 0.43], [0.088, 0.47], [0.105, 0.5], [0.092, 0.515], [0.08, 0.505]];
   const jm = mesh(new THREE.LatheGeometry(prof.map(([r, y]) => new V2(r, y)), 36), M.clay);
-  jm.scale.setScalar(0.62);
-  jm.position.y = -0.2 * 0.62;
+  // Belly (r 0.235 at y 0.17 of the lathe) fills the gap between the fists (minus the fists themselves).
+  const JS = THREE.MathUtils.clamp((gap / 2 - 0.045) / 0.235, 0.4, 0.95);
+  const JY = JS * 1.7; // a taller, slimmer water jar so it reads at this size
+  jm.scale.set(JS, JY, JS);
+  jm.position.y = -0.17 * JY;
   jarG.add(jm);
-  jarG.position.set(hp.x + 0.12, hp.y + 0.02, 0);
+  jarG.position.copy(hp);
   g.add(jarG);
-  const jarTilt = (u) => -lerp(0.12, TIPANG, ease(u));
+  // The jar turns about the line through both fists, so the hands stay on its sides while it tips forward.
+  const q0 = new THREE.Quaternion().setFromUnitVectors(new V3(0, 0, 1), hAxis), qt = new THREE.Quaternion(), ZA = new V3(0, 0, 1);
+  const jarTilt = (u) => {
+    qt.setFromAxisAngle(ZA, -lerp(0.12, TIPANG, ease(u)));
+    jarG.quaternion.copy(q0).multiply(qt);
+  };
   // The stream (sledge-local, from the mouth at full tilt), grown with drawRange.
-  jarG.rotation.z = jarTilt(1);
+  jarTilt(1);
   jarG.updateMatrix();
-  const mouth = new V3(0.045, 0.19, 0).applyMatrix4(jarG.matrix);
-  jarG.rotation.z = jarTilt(0);
+  const mouth = new V3(0.07 * JS, (0.51 - 0.17) * JY, 0).applyMatrix4(jarG.matrix);
+  jarTilt(0);
   const IMP = new V3(mouth.x + 0.2, 0.004, 0);
   const sp = [];
   for (let i = 0; i <= 10; i++) {
@@ -400,7 +413,7 @@ function rig(scene, { pullers = 3, groundMat = null } = {}) {
         r.b.quaternion.identity();
         r.b.scale.x = Math.max(0.001, (L - la1) / SEGL);
       }
-      jarG.rotation.z = jarTilt(tip);
+      jarTilt(tip);
       stream.visible = flow > 0.01;
       stream.geometry.setDrawRange(0, Math.ceil(flow * NS) * NR * 6);
       g.updateMatrixWorld(true);
@@ -554,7 +567,7 @@ function pull(c0, mode = "rest") {
       ui.label("rope", "கயிறு", new V3(x + TIP.x + 1.2, 0.68, 0.62), win(t, at(c, 0, 0.56), c.e(0) + 0.2, 0.25, 0.2));
       ui.label("dry", "காஞ்ச மணல்", new V3(0.6, 0.02, 0.85), win(t, at(c, 1, 0.08), c.e(1) + 0.2, 0.25, 0.2));
       ui.label("heap", "மணல் குவியல்", new V3(2.05, 0.18, RZ), win(t, at(c, 2, 0.15), at(c, 2, 0.6), 0.25, 0.2), "hot");
-      ui.label("water", "தண்ணி", new V3(R.IMP.x + x - 0.05, 0.3, 0.05), win(t, at(c, 3, 0.55), c.e(3) + 0.1, 0.25, 0.2), "cool");
+      ui.label("water", "தண்ணி", new V3(R.IMP.x + x + 0.75, 0.01, 0.55), win(t, at(c, 3, 0.55), c.e(3) + 0.1, 0.25, 0.2), "cool");
       ui.label("firm", "ஈர மணல் = கெட்டி", new V3(x + 2.9, 0.01, 0.6), win(t, c.s(4) + 0.05, at(c, 4, 0.5), 0.25, 0.2), "cool");
       ui.draw.push((X) => {
         cross(X, 850, 330, 140, win(t, at(c, 2, 0.62), c.e(2) + 0.25, 0.15, 0.2));
