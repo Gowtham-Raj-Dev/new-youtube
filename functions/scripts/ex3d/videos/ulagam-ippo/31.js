@@ -1,21 +1,28 @@
 /**
- * Ulagam Ippo 31 "Pyramid Wet Sand": how the Egyptians may have dragged huge stones over the desert.
- * Build-it story: the Great Pyramid (≈2.3 million blocks) → no lorry, no crane → a wooden sled, a block,
- * ropes, pullers → dry sand: the sled digs in, a heap builds up in front → pour water in front → the wet
- * sand goes firm, the sled glides → water bridges between the grains → the 2014 Amsterdam lab test: the
- * right amount of water halves the force, too much makes mud → the Djehutihotep tomb painting shows a
- * man pouring water in front of a sled → "இதுக்குத்தான் அந்த ஆளு மணல்ல தண்ணி ஊத்துறாரு" (loop).
+ * Ulagam Ippo 31 "Pyramid Wet Sand" — SHORT real-look remake (2026-12-23; the old toy file is kept in the
+ * scratchpad as 31-toy-backup.js). Lines 4, 11, 13–16 are skipped in the script (≈45 s).
+ * Story: the hook (a limestone block on a wooden sledge, a jar pouring water on the sand in front of it) →
+ * the Great Pyramid: ≈23 lakh stones, each over 2 tonnes → no lorry, no crane: how? → the block goes on a
+ * sledge, ropes are tied and pulled (ropes run off-frame: no people) → on dry sand the sledge sinks, a heap
+ * of sand piles up in front, it won't move → pour water in front → the wet sand goes firm, the sledge glides
+ * → why: water bridges between the sand grains (macro) → the right amount of water halves the pulling force
+ * (a force dial, 8 ropes → 4) → loops back to the hook.
  *
- * Sets: a bright toy desert (sky, dunes, far pyramids, palms), the sled rig (block, pourer, 2 pullers),
- * a stepped pyramid of instanced blocks, a sand-grain close-up, a lab table, a tomb wall with a painted
- * mural (drawn on a canvas, no text). People: Quaternius CC0.
+ * REAL look (kit/real.js): sunny partly-cloudy sky (golden-hour sky for the grain macro), photo sand,
+ * limestone, sandstone pyramid courses, weathered wood, terracotta jar, jute rope. 1 unit = 1 m.
+ * The sledge runs along +x (its front); the camera stands on the +z side.
  */
-import { THREE, V3, ui, camera, W, H, clamp01, ease, lerp, k, win, fract, hash, sky, lights, box, sprites, setSprite, dots, setDot, glide, tex, blotch } from "/core.js";
-import { loadPeople, person, SKIN } from "/kit/people.js";
-import { cross, tick, arrow, sparkles, nameTag } from "/kit/icons.js";
+import { THREE, V3, V2, ui, camera, W, H, clamp01, ease, lerp, k, win, fract, hash, dots, setDot, sprites, setSprite, glide } from "/core.js";
+import { loadReal, realSky, pbr, rbox, worldUV, ground, rope, blob } from "/kit/real.js";
+import { cross, tick, arrow, sparkles } from "/kit/icons.js";
+
+const SUNNY = "kloofendal_48d_partly_cloudy_puresky", GOLD = "qwantani_late_afternoon_puresky";
 
 export async function preload() {
-  await loadPeople(["Worker_Male", "Casual_Male", "Casual_Female"]);
+  await loadReal({
+    hdri: [SUNNY, GOLD],
+    tex: ["coast_sand_01", "sandstone_blocks_05", "old_sandstone_02", "raw_wooden_floor_01", "clay_plaster", "hessian_230", "rock_boulder_dry"],
+  });
 }
 
 // ───────────── helpers ─────────────
@@ -24,27 +31,13 @@ const screen = (v) => {
   const p = v.clone().project(camera);
   return { x: ((p.x + 1) / 2) * W, y: ((1 - p.y) / 2) * H };
 };
-const std = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.6, metalness: 0, ...o });
-const UP = new V3(0, 1, 0);
+const XAX = new V3(1, 0, 0), YAX = new V3(0, 1, 0);
 function mesh(g, m, shadow = true) {
   const o = new THREE.Mesh(g, m);
   o.castShadow = o.receiveShadow = shadow;
   return o;
 }
-/** A rope / stream: a unit cylinder stretched between two world points. */
-function stick(mat, r = 0.018, seg = 8) {
-  const m = mesh(new THREE.CylinderGeometry(r, r, 1, seg), mat);
-  m.castShadow = false;
-  return m;
-}
-function setStick(m, a, b) {
-  const d = b.clone().sub(a);
-  const L = d.length();
-  m.position.copy(a).addScaledVector(d, 0.5);
-  m.quaternion.setFromUnitVectors(UP, d.normalize());
-  m.scale.set(1, Math.max(0.001, L), 1);
-}
-/** Big outlined 2D text (numbers in "Pop", Tamil in "Head"). */
+/** Big outlined 2D text. */
 function bigText(X, text, x, y, size, { font = "Pop", fill = "#ffffff", stroke = "#14213d", a = 1 } = {}) {
   if (a <= 0.003) return;
   X.save();
@@ -59,677 +52,26 @@ function bigText(X, text, x, y, size, { font = "Pop", fill = "#ffffff", stroke =
   X.fillText(text, x, y);
   X.restore();
 }
-/** A red ring (+ arrow, sparkles) round a screen point. */
-function ring(X, p, r, a, tt, seed = 3) {
+/** A red ring round a screen point. */
+function ring(X, p, r, a, tt) {
   if (a <= 0.003) return;
   X.save();
   X.globalAlpha = Math.min(1, a * 1.4);
-  X.lineWidth = 14;
+  X.lineWidth = 12;
   X.strokeStyle = "#ff2d20";
   X.shadowColor = "rgba(0,0,0,.35)";
-  X.shadowBlur = 12;
+  X.shadowBlur = 10;
   X.beginPath();
-  X.arc(p.x, p.y, r * (0.7 + 0.3 * ease(a)) * (1 + 0.05 * Math.sin(tt * 7)), 0, Math.PI * 2);
+  X.arc(p.x, p.y, r * (0.75 + 0.25 * ease(a)) * (1 + 0.03 * Math.sin(tt * 5)), 0, Math.PI * 2);
   X.stroke();
   X.restore();
-  arrow(X, p.x - r - 170, p.y - r - 150, Math.atan2(1, 1), 170, a, "#ff2d20", 30);
-  sparkles(X, p.x, p.y, r * 1.4, a, tt, 6, seed);
-}
-
-let MAT = null;
-function mats() {
-  if (MAT) return MAT;
-  const sandTex = tex(512, (g, s, r) => blotch(g, s, r, "#f1c47f", [[40, s / 9, ["#e8b46c", "#f7d697", "#e4aa60"], 0.4]], [[3500, 1.6, ["#c98f4a", "#fff1cc", "#d9a35e"], 0.55]]), { repeat: [60, 60], seed: 3 });
-  const stoneTex = tex(256, (g, s, r) => {
-    blotch(g, s, r, "#ead3a2", [[18, s / 6, ["#dcc08a", "#f3e2bb", "#d8b77c"], 0.45]], [[900, 1.4, ["#b99560", "#fff6dc"], 0.5]]);
-    g.strokeStyle = "rgba(140,105,60,.45)";
-    g.lineWidth = 2;
-    for (let i = 0; i < 5; i++) {
-      g.beginPath();
-      let x = r() * s, y = r() * s;
-      g.moveTo(x, y);
-      for (let j = 0; j < 4; j++) g.lineTo((x += (r() - 0.5) * 50), (y += (r() - 0.5) * 50));
-      g.stroke();
-    }
-  }, { seed: 7 });
-  const wallTex = tex(512, (g, s, r) => {
-    blotch(g, s, r, "#e2c48d", [[30, s / 8, ["#d6b57a", "#ecd4a4", "#cfa96b"], 0.4]], [[2500, 1.5, ["#a98352", "#fff3d6"], 0.45]]);
-    g.strokeStyle = "rgba(150,110,60,.35)";
-    g.lineWidth = 3;
-    for (let y = 0; y <= s; y += s / 4) {
-      g.beginPath();
-      g.moveTo(0, y);
-      g.lineTo(s, y);
-      g.stroke();
-      for (let x = ((y / (s / 4)) % 2) * (s / 4); x <= s; x += s / 2) {
-        g.beginPath();
-        g.moveTo(x, y);
-        g.lineTo(x, y + s / 4);
-        g.stroke();
-      }
-    }
-  }, { repeat: [6, 3], seed: 9 });
-  MAT = {
-    sand: std(0xffffff, { map: sandTex, roughness: 0.95 }),
-    dune: std(0xf2c07a, { roughness: 0.95 }),
-    farPyr: std(0xeccb8e, { roughness: 0.9 }),
-    block: std(0xffffff, { map: stoneTex, roughness: 0.85 }),
-    pyr: std(0xf0d6a0, { map: stoneTex, roughness: 0.85 }),
-    wood: std(0xa8652e, { roughness: 0.7 }),
-    woodDark: std(0x7b4621, { roughness: 0.75 }),
-    rope: std(0xe0bd7c, { roughness: 0.9 }),
-    jar: std(0xc8643a, { roughness: 0.7 }),
-    jarBand: std(0x2f5fa8, { roughness: 0.6 }),
-    water: std(0x3aa2ff, { roughness: 0.08, transparent: true, opacity: 0.85 }),
-    trunk: std(0x9b6a3c, { roughness: 0.85 }),
-    leaf: std(0x3fae4a, { roughness: 0.7 }),
-    red: std(0xe8392f, { roughness: 0.45 }),
-    yellow: std(0xffc21a, { roughness: 0.45 }),
-    tyre: std(0x262a33, { roughness: 0.8 }),
-    glass: std(0x9fd6ff, { roughness: 0.15 }),
-    white: std(0xf6f7fb, { roughness: 0.5 }),
-    labBlue: std(0x2f6fdb, { roughness: 0.5 }),
-    labWall: std(0xbfe3f5, { roughness: 0.9 }),
-    labFloor: std(0xbfd0e2, { roughness: 0.9 }),
-    steel: std(0xb8c2cf, { roughness: 0.35, metalness: 0.3 }),
-    wall: std(0xffffff, { map: wallTex, roughness: 0.9 }),
-    floorStone: std(0xd8b67c, { roughness: 0.9 }),
-    lotus: std(0x3a9a7a, { roughness: 0.6 }),
-    grain: std(0xe8b46a, { roughness: 0.75 }),
-    grainDark: std(0xcf9550, { roughness: 0.75 }),
-  };
-  return MAT;
-}
-
-// ───────────── the desert set ─────────────
-function palm(scene, x, z, s = 1) {
-  const M = mats();
-  const g = new THREE.Group();
-  const tr = mesh(new THREE.CylinderGeometry(0.12 * s, 0.2 * s, 4 * s, 10), M.trunk);
-  tr.position.y = 2 * s;
-  tr.rotation.z = 0.08;
-  g.add(tr);
-  for (let i = 0; i < 7; i++) {
-    const lf = mesh(new THREE.SphereGeometry(1, 14, 8), M.leaf);
-    const a = (i / 7) * Math.PI * 2;
-    lf.scale.set(1.5 * s, 0.12 * s, 0.38 * s);
-    lf.position.set(Math.cos(a) * 1.1 * s - 0.16 * s, 3.9 * s - 0.25 * s, Math.sin(a) * 1.1 * s);
-    lf.rotation.set(0, -a, -0.45);
-    g.add(lf);
-  }
-  g.position.set(x, 0, z);
-  scene.add(g);
-  return g;
-}
-/** Sky, sun, sand floor, dunes, far pyramids and palms. `c` = the set's centre (shadow box). */
-function desert(scene, { c = [0, 0.5, 0], box: bx = 6, fog = [45, 190], pyramids = true, palms = true } = {}) {
-  const M = mats();
-  scene.background = sky("#3d97f2", "#d9efff");
-  scene.fog = new THREE.Fog(0xd9efff, fog[0], fog[1]);
-  lights(scene, { sun: [c[0] + 6, c[1] + 10, c[2] + 7], target: c, color: 0xfff1da, power: 3.0, hemi: [0xe8f4ff, 0x9a7a55, 0.95], box: bx, env: 0.7 });
-  const ground = mesh(new THREE.PlaneGeometry(500, 500), M.sand, false);
-  ground.receiveShadow = true;
-  ground.rotation.x = -Math.PI / 2;
-  scene.add(ground);
-  for (let i = 0; i < 9; i++) {
-    const d = mesh(new THREE.SphereGeometry(1, 24, 10, 0, Math.PI * 2, 0, Math.PI / 2), M.dune, false);
-    d.scale.set(14 + hash(i, 2) * 14, 2.5 + hash(i, 3) * 3, 7 + hash(i, 4) * 6);
-    d.position.set(-90 + i * 22 + hash(i, 5) * 8, 0, -60 - hash(i, 6) * 40);
-    scene.add(d);
-  }
-  if (pyramids)
-    for (const [x, z, s] of [[-34, -78, 20], [-6, -104, 30], [24, -86, 15]]) {
-      const p = mesh(new THREE.ConeGeometry(s * 0.72, s * 0.64 * 1.28, 4), M.farPyr, false);
-      p.rotation.y = Math.PI / 4;
-      p.position.set(x + c[0], (s * 0.64 * 1.28) / 2, z);
-      scene.add(p);
-    }
-  if (palms) for (const [x, z, s] of [[-11, -16, 1], [-14, -21, 0.85], [15, -19, 1.1], [19, -26, 0.9]]) palm(scene, x + c[0], z, s);
-  return ground;
-}
-
-// ───────────── the sled rig: sled, block, pourer with a jar, 2 pullers, ropes, wet strip, heap ─────────────
-const TOP = 0.22; // sled deck height
-function jarGeo() {
-  const pts = [[0, -0.15], [0.07, -0.145], [0.115, -0.08], [0.13, 0.0], [0.1, 0.09], [0.06, 0.125], [0.075, 0.16], [0.06, 0.16]].map(([x, y]) => new THREE.Vector2(x, y));
-  return new THREE.LatheGeometry(pts, 28);
-}
-function rig(scene, { pourer = true, pullers = 2, block = true } = {}) {
-  const M = mats();
-  const sled = new THREE.Group();
-  scene.add(sled);
-  const parts = [];
-  for (const z of [-0.42, 0.42]) {
-    parts.push(box(2.7, 0.14, 0.16, M.wood, 0, 0.07, z));
-    const curl = box(0.44, 0.13, 0.16, M.wood, 1.47, 0.19, z);
-    curl.rotation.z = 0.65;
-    parts.push(curl);
-  }
-  for (let i = 0; i < 6; i++) parts.push(box(0.2, 0.08, 1.14, M.woodDark, -1.05 + i * 0.42, 0.18, 0));
-  parts.forEach((p) => sled.add(p));
-  // The stone, lashed with two rope bands.
-  const stone = new THREE.Group();
-  stone.add(box(1.3, 1.05, 1.0, M.block, 0, 0.525, 0));
-  for (const x of [-0.38, 0.38]) stone.add(box(0.06, 1.08, 1.03, M.rope, x, 0.525, 0));
-  stone.position.set(-0.35, TOP, 0);
-  stone.visible = block;
-  sled.add(stone);
-  // The pourer: on the sled's front, facing the way it goes (+x), a jar in his hands.
-  let man = null, jar = null, stream = null, mouth = null;
-  if (pourer) {
-    man = person("Casual_Male", { height: 1.66, colors: { Skin: SKIN.brown, Shirt: 0xf7f1e3, Pants: 0xf7f1e3, Hair: 0x15100c, Shoes: 0x8a5a32 } });
-    man.group.position.set(0.72, TOP - 0.02, 0);
-    man.group.rotation.y = Math.PI / 2;
-    sled.add(man.group);
-    man.pose("Walk_Carry", 0.25);
-    scene.updateMatrixWorld(true);
-    const hands = man.bones(/hand/i);
-    const hp = hands.length ? hands.reduce((s, b) => s.add(b.p), new V3()).multiplyScalar(1 / hands.length) : new V3(1.1, 1.15, 0);
-    const local = sled.worldToLocal(hp.clone());
-    jar = new THREE.Group();
-    const body = mesh(jarGeo(), M.jar);
-    const band = mesh(new THREE.TorusGeometry(0.128, 0.012, 8, 28), M.jarBand, false);
-    band.rotation.x = Math.PI / 2;
-    jar.add(body, band);
-    jar.position.copy(local).add(new V3(0.1, 0.06, 0));
-    sled.add(jar);
-    mouth = new THREE.Object3D();
-    mouth.position.set(0, 0.16, 0);
-    jar.add(mouth);
-    stream = stick(M.water, 0.028, 10);
-    scene.add(stream);
-  }
-  // Pullers walk ahead (+x), leaning, each with a rope to the sled's curled front.
-  const P = [];
-  for (let i = 0; i < pullers; i++) {
-    const p = person("Worker_Male", { height: 1.72, colors: { Skin: i ? SKIN.dark : SKIN.brown, Vest: 0xf7f1e3, Shirt: i ? SKIN.dark : SKIN.brown, Pants: 0xf7f1e3, Hat: 0x15100c, Shoes: 0x8a5a32 } });
-    const lean = new THREE.Group();
-    lean.add(p.group);
-    p.group.rotation.y = Math.PI / 2;
-    scene.add(lean);
-    const rope = stick(M.rope, 0.022);
-    scene.add(rope);
-    P.push({ p, lean, rope, z: i % 2 ? -0.5 : 0.5, dx: 3.0 + i * 1.3 });
-  }
-  // Wet strip on the sand ahead (world), a heap of dry sand at the runners' front (moves with the sled).
-  const wetM = std(0xb07a42, { roughness: 0.35, transparent: true, opacity: 0, depthWrite: false });
-  const wet = mesh(new THREE.PlaneGeometry(1, 1.5), wetM, false);
-  wet.receiveShadow = true;
-  wet.rotation.x = -Math.PI / 2;
-  wet.visible = false;
-  scene.add(wet);
-  const heap = mesh(new THREE.SphereGeometry(1, 28, 12, 0, Math.PI * 2, 0, Math.PI / 2), M.dune);
-  heap.visible = false;
-  scene.add(heap);
-  const splash = sprites(scene, 8, { color: 0xbfe4ff });
-  const dust = sprites(scene, 10, { color: 0xf3d59c });
-  const api = {
-    sled, stone, man, jar, P, wet, wetM, heap,
-    /** Place everything: sled x, sink depth, puller gait time + lean, heap size, pour 0-1, wet strip [x0, x1, a]. */
-    set(t, { x = 0, sink = 0, gait = t, lean = 0.2, heap: hp = 0, pour = 0, wet: w = null, pull = 1, dustA = 0 } = {}) {
-      sled.position.set(x, -sink, 0);
-      sled.updateMatrixWorld(true);
-      P.forEach((q, i) => {
-        q.lean.position.set(x + q.dx, 0, q.z);
-        q.lean.rotation.z = -lean;
-        q.p.pose("Walk", gait * 0.9 + i * 0.37);
-        const hand = new V3(x + q.dx + 0.12, 1.12, q.z - Math.sign(q.z) * 0.12);
-        const tie = sled.localToWorld(new V3(1.62, 0.33, Math.sign(q.z) * 0.36));
-        q.rope.visible = pull > 0.01;
-        setStick(q.rope, tie, tie.clone().lerp(hand, pull));
-      });
-      if (jar) {
-        jar.rotation.z = -lerp(0.35, 1.95, ease(pour));
-        jar.updateMatrixWorld(true);
-        const m = mouth.getWorldPosition(new V3());
-        const g = new V3(m.x + 0.12, 0.01, m.z);
-        stream.visible = pour > 0.6;
-        const f = clamp01((pour - 0.6) / 0.25);
-        setStick(stream, m, m.clone().lerp(g, f));
-        splash.forEach((s, i) => {
-          const u = fract(t * 1.7 + hash(i, 4));
-          setSprite(s, g.x + (hash(i, 5) - 0.5) * 0.35 * u, 0.03 + Math.sin(u * Math.PI) * 0.18, g.z + (hash(i, 6) - 0.5) * 0.4 * u, 0.09 + 0.05 * u, f > 0.99 ? 0.75 * (1 - u) : 0);
-        });
-        api.pourAt = g;
-      }
-      heap.visible = hp > 0.01;
-      heap.scale.set(0.34 * hp + 0.001, 0.3 * hp + 0.001, 0.7 * hp + 0.001);
-      heap.position.set(x + 1.6 + 0.1 * hp, 0, 0);
-      if (w) {
-        const [x0, x1, a] = w;
-        wet.visible = a > 0.01 && x1 > x0 + 0.01;
-        wet.scale.set(Math.max(0.01, x1 - x0), 1, 1);
-        wet.position.set((x0 + x1) / 2, 0.004, 0);
-        wetM.opacity = 0.85 * a;
-      } else wet.visible = false;
-      dust.forEach((s, i) => {
-        const u = fract(t * 1.2 + hash(i, 7));
-        setSprite(s, x + 1.55 + (hash(i, 8) - 0.5) * 0.5, 0.05 + u * 0.5, (hash(i, 9) - 0.5) * 1.1, 0.25 + u * 0.35, dustA * 0.55 * Math.sin(u * Math.PI));
-      });
-    },
-  };
-  return api;
-}
-
-// ───────────── 1 + 17. Hook / outro: the man on the sled pours water, the sled slides on ─────────────
-function hero(c, tl, mode) {
-  const scene = new THREE.Scene();
-  desert(scene, { c: [1.5, 0.6, 0], box: 7 });
-  const R = rig(scene);
-  // Same shot for the start and the end (the loop): everything is timed from the line's own start.
-  const b = c.s(0);
-  const keys = [
-    { t: b - 0.15, p: [7.4, 2.7, 8.6], l: [1.3, 0.95, 0] },
-    { t: c.e(0) + 0.4, p: [4.9, 1.7, 5.6], l: [1.8, 0.6, 0] },
-  ];
-  return {
-    scene,
-    update(t) {
-      glide(keys, t, 36);
-      const u = t - b;
-      const x = 0.25 * u;
-      R.set(t, { x, gait: u, lean: 0.18, pour: 1, wet: [x + 1.5, x + 7, 1] });
-      const a = win(t, at(c, 0, 0.35), c.e(0) + 0.8, 0.2, 0.3);
-      const g = R.pourAt;
-      if (a > 0.003 && g)
-        ui.draw.push((X, tt) => {
-          const p = screen(g.clone().add(new V3(0, 0.05, 0)));
-          ring(X, p, 95, a, tt, 21);
-        });
-    },
-  };
-}
-
-// ───────────── 2-3. The Great Pyramid builds up; a block next to a man; no lorry, no crane ─────────────
-function pyramid(c) {
-  const M = mats();
-  const scene = new THREE.Scene();
-  desert(scene, { c: [0, 2, 0], box: 14, fog: [70, 195], pyramids: false });
-  // A stepped pyramid: 12 layers of unit blocks (each layer one block narrower), centred at (0, 0, -4).
-  const L = 12, BH = 0.64;
-  const list = [];
-  for (let l = 0; l < L; l++) {
-    const n = L - l;
-    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) list.push({ x: (i - (n - 1) / 2) * 1.0, y: l * BH + BH / 2, z: -4 + (j - (n - 1) / 2) * 1.0, l });
-  }
-  const inst = new THREE.InstancedMesh(new THREE.BoxGeometry(0.97, BH * 0.97, 0.97), M.pyr, list.length);
-  inst.castShadow = inst.receiveShadow = true;
-  inst.frustumCulled = false;
-  scene.add(inst);
-  // The foreground block with a man beside it (scale), on the sand.
-  const fg = box(1.15, 1.0, 1.0, M.block, 2.6, 0.5, 6.2, scene);
-  const man = person("Casual_Male", { height: 1.68, colors: { Skin: SKIN.brown, Shirt: 0xf7f1e3, Pants: 0xf7f1e3, Hair: 0x15100c } });
-  man.group.position.set(3.9, 0, 6.4);
-  man.group.rotation.y = -0.6;
-  scene.add(man.group);
-  // A toy lorry and a toy crane (line 3), both crossed out.
-  const lorry = new THREE.Group();
-  lorry.add(box(2.4, 0.5, 1.1, M.red, 0, 0.75, 0), box(0.8, 0.75, 1.05, M.red, 1.25, 1.2, 0), box(0.06, 0.4, 0.9, M.glass, 1.66, 1.35, 0), box(1.5, 0.45, 1.1, M.yellow, -0.4, 1.22, 0));
-  for (const [x, z] of [[-0.8, 0.55], [0.9, 0.55], [-0.8, -0.55], [0.9, -0.55]]) {
-    const w = mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.22, 20), M.tyre);
-    w.rotation.x = Math.PI / 2;
-    w.position.set(x, 0.3, z);
-    lorry.add(w);
-  }
-  lorry.position.set(-0.5, 0, 9.0);
-  lorry.rotation.y = 0.5;
-  scene.add(lorry);
-  const crane = new THREE.Group();
-  crane.add(box(1.6, 0.5, 1.4, M.yellow, 0, 0.25, 0), box(0.35, 4.6, 0.35, M.yellow, 0, 2.8, 0), box(0.7, 0.6, 0.7, M.red, 0, 4.9, 0));
-  const boom = box(3.6, 0.22, 0.22, M.yellow, 1.5, 5.0, 0);
-  crane.add(boom);
-  const cable = box(0.03, 1.8, 0.03, M.tyre, 3.1, 4.05, 0);
-  crane.add(cable, box(0.3, 0.2, 0.3, M.red, 3.1, 3.1, 0));
-  crane.position.set(2.7, 0, 7.0);
-  crane.rotation.y = 2.2;
-  scene.add(crane);
-  const tB0 = c.s(0) - 0.2, tB1 = at(c, 0, 0.62);
-  const tFg = at(c, 0, 0.78);
-  const tLo = at(c, 1, 0.12), tCr = at(c, 1, 0.35), tX = at(c, 1, 0.62);
-  const keys = [
-    { t: c.s(0) - 0.4, p: [9, 8, 30], l: [0, 3.2, -3] },
-    { t: at(c, 0, 0.6), p: [6, 5.5, 22], l: [0.8, 2.6, -1] },
-    { t: c.e(0), p: [5.2, 2.6, 12.5], l: [2.6, 1.0, 5] },
-    { t: at(c, 1, 0.45), p: [1.6, 3.6, 23], l: [1.0, 2.4, 4] },
-    { t: c.e(1) + 0.5, p: [0.8, 4.0, 25], l: [0.9, 2.6, 4] },
-  ];
-  const dummy = new THREE.Object3D();
-  return {
-    scene,
-    update(t) {
-      glide(keys, t, 38);
-      // Blocks drop in, layer by layer.
-      const prog = clamp01((t - tB0) / (tB1 - tB0)) * L;
-      list.forEach((b, i) => {
-        const f = clamp01((prog - b.l) * 1.6 - hash(i, 2) * 0.6);
-        dummy.position.set(b.x, b.y + (1 - ease(f)) * 3, b.z);
-        dummy.scale.setScalar(f > 0.001 ? 1 : 0.0001);
-        dummy.updateMatrix();
-        inst.setMatrixAt(i, dummy.matrix);
-      });
-      inst.instanceMatrix.needsUpdate = true;
-      const fgf = k(t, tFg - 0.35, tFg);
-      fg.position.y = 0.5 + (1 - fgf) * 3;
-      fg.visible = fgf > 0.001;
-      man.pose("Idle", t);
-      const lo = k(t, tLo - 0.2, tLo + 0.15), cr = k(t, tCr - 0.2, tCr + 0.15);
-      lorry.visible = lo > 0.01;
-      lorry.scale.setScalar(Math.max(0.001, lo));
-      crane.visible = cr > 0.01;
-      crane.scale.setScalar(Math.max(0.001, cr));
-      const count = Math.round(ease(clamp01((t - c.s(0)) / (tB1 - c.s(0)))) * 2300000);
-      const ca = win(t, c.s(0) + 0.2, c.e(0) + 0.3, 0.25, 0.2);
-      ui.draw.push((X) => {
-        bigText(X, count.toLocaleString("en-IN"), 540, 330, 124, { a: ca });
-        bigText(X, "கல்லு!", 540, 430, 70, { font: "Head", fill: "#ffd23c", a: ca });
-      });
-      ui.label("ton", "ஒவ்வொன்னும் 2+ டன்", new V3(2.6, 1.05, 6.2), win(t, tFg + 0.05, c.e(0) + 0.3, 0.25, 0.2), "hot");
-      const xa = win(t, tX, c.e(1) + 0.5, 0.15, 0.2);
-      const lp = screen(new V3(-0.5, 1.0, 9.0)), cp = screen(new V3(2.7, 2.6, 7.0));
-      ui.draw.push((X, tt) => {
-        cross(X, lp.x, lp.y, 150, xa);
-        cross(X, cp.x, cp.y, 150, xa);
-        bigText(X, "?", 540, 420, 190, { fill: "#ffd23c", a: win(t, tX + 0.2, c.e(1) + 0.5, 0.2, 0.2) * (0.9 + 0.1 * Math.sin(tt * 6)) });
-      });
-    },
-  };
-}
-
-// ───────────── 4-5. Build the sled, load the stone, ropes, everyone pulls ─────────────
-function sledScene(c) {
-  const scene = new THREE.Scene();
-  desert(scene, { c: [1.5, 0.6, 0], box: 7 });
-  const R = rig(scene, { pourer: false });
-  const pieces = R.sled.children.filter((o) => o !== R.stone);
-  const home = pieces.map((o) => o.position.clone());
-  const tS0 = at(c, 0, 0.35), tS1 = at(c, 0, 0.75);
-  const tDrop = at(c, 1, 0.22), tRope0 = at(c, 1, 0.3), tRope1 = at(c, 1, 0.55), tPull = at(c, 1, 0.7);
-  const keys = [
-    { t: c.s(0) - 0.4, p: [3.4, 2.4, 6.4], l: [0.1, 0.5, 0] },
-    { t: c.e(0), p: [2.8, 2.2, 5.8], l: [0.1, 0.55, 0] },
-    { t: at(c, 1, 0.4), p: [5.0, 2.7, 7.6], l: [1.2, 0.8, 0] },
-    { t: c.e(1) + 0.5, p: [16, 3.4, 2.2], l: [2.2, 0.9, -0.1] },
-  ];
-  return {
-    scene,
-    update(t) {
-      glide(keys, t, 36);
-      // Line 4: the sled's parts fly in one by one.
-      pieces.forEach((o, i) => {
-        const f = k(t, tS0 + (i / pieces.length) * (tS1 - tS0 - 0.25), tS0 + (i / pieces.length) * (tS1 - tS0 - 0.25) + 0.3);
-        o.visible = f > 0.01;
-        o.position.copy(home[i]).add(new V3(0, (1 - f) * 1.6, 0));
-      });
-      // Line 5: the stone drops on, ropes run out to the pullers, they start to pull.
-      const d = k(t, tDrop - 0.3, tDrop);
-      R.stone.visible = d > 0.001;
-      R.stone.position.y = TOP + (1 - d) * 2.6;
-      const pull = k(t, tRope0, tRope1);
-      const go = k(t, tPull, c.e(1) + 0.6);
-      R.set(t, { x: go * 0.25, gait: t * 0.8, lean: 0.1 + go * 0.12, pull });
-      R.P.forEach((q) => (q.lean.visible = pull > 0.01));
-      ui.label("sled", "மர சறுக்கு வண்டி", new V3(0.4, 0.3, 0.4), win(t, tS1 - 0.1, c.e(0) + 0.3, 0.25, 0.2), "good");
-      ui.label("stone", "2 டன் கல்", new V3(-0.35 + go * 0.25, 1.3, 0), win(t, tDrop + 0.1, tRope1 + 0.4, 0.25, 0.2), "hot");
-      ui.draw.push((X, tt) => {
-        const p = screen(new V3(0.2, 0.3, 0));
-        sparkles(X, p.x, p.y, 160, win(t, tS1 - 0.1, tS1 + 1.0, 0.1, 0.4), tt, 8, 5);
-      });
-    },
-  };
-}
-
-// ───────────── 6-7. Dry sand: the sled digs in, a heap builds up in front, stuck ─────────────
-function dry(c) {
-  const scene = new THREE.Scene();
-  desert(scene, { c: [1.5, 0.6, 0], box: 7 });
-  const R = rig(scene, { pourer: false });
-  const X0 = 0.25;
-  const tSink0 = at(c, 0, 0.2), tSink1 = at(c, 0, 0.75);
-  const tHeap0 = c.s(1), tHeap1 = at(c, 1, 0.6), tX = at(c, 1, 0.75);
-  const keys = [
-    { t: c.s(0) - 0.4, p: [3.9, 1.35, 4.4], l: [0.8, 0.5, 0] },
-    { t: c.e(0), p: [3.4, 1.0, 3.5], l: [1.2, 0.35, 0] },
-    { t: at(c, 1, 0.5), p: [4.0, 1.3, 3.9], l: [1.8, 0.35, 0] },
-    { t: c.e(1) + 0.5, p: [15.5, 3.2, 2.2], l: [2.1, 0.85, -0.1] },
-  ];
-  return {
-    scene,
-    update(t) {
-      glide(keys, t, 36);
-      const sink = 0.11 * k(t, tSink0, tSink1);
-      const hp = k(t, tHeap0, tHeap1);
-      // Straining: they walk on the spot, slowly, leaning hard; the sled barely creeps.
-      R.set(t, { x: X0 + 0.08 * k(t, c.s(0), tHeap1), sink, gait: t * 0.45, lean: 0.25, heap: hp * 1.25, dustA: win(t, tSink0, tHeap1 + 0.4, 0.3, 0.4) });
-      ui.label("dry", "காஞ்ச மணல்", new V3(2.3, 0.05, 0.5), win(t, c.s(0) + 0.2, c.e(0) + 0.2, 0.25, 0.2));
-      ui.label("sink", "அமுங்குது", new V3(X0 + 0.9, 0.1, 0.45), win(t, tSink1 - 0.3, c.e(0) + 0.3, 0.25, 0.2), "hot");
-      ui.label("heap", "மணல் குவியல்", new V3(X0 + 1.75, 0.35, 0.3), win(t, tHeap1 - 0.4, c.e(1) + 0.4, 0.25, 0.2), "hot");
-      ui.draw.push((X) => cross(X, 540, 420, 160, win(t, tX, c.e(1) + 0.5, 0.15, 0.2)));
-    },
-  };
-}
-
-// ───────────── 8-9. Pour water ahead: the wet sand goes firm and the sled glides ─────────────
-function water(c) {
-  const scene = new THREE.Scene();
-  desert(scene, { c: [3, 0.6, 0], box: 9 });
-  const R = rig(scene);
-  const X0 = 0.33;
-  const tMan = at(c, 0, 0.1), tPour0 = at(c, 0, 0.3), tPour1 = at(c, 0, 0.6);
-  const tFirm = at(c, 1, 0.15), tGo0 = at(c, 1, 0.3), tGo1 = c.e(1) + 0.6, tOk = at(c, 1, 0.85);
-  const keys = [
-    { t: c.s(0) - 0.4, p: [5.6, 2.4, 6.6], l: [1.3, 0.95, 0] },
-    { t: c.e(0), p: [4.8, 1.7, 5.0], l: [2.0, 0.6, 0] },
-    { t: at(c, 1, 0.4), p: [7.4, 2.2, 6.0], l: [2.8, 0.7, 0] },
-    { t: c.e(1) + 0.6, p: [18, 3.4, 3.0], l: [4.4, 0.9, 0] },
-  ];
-  return {
-    scene,
-    update(t) {
-      glide(keys, t, 36);
-      const m = k(t, tMan - 0.2, tMan + 0.2);
-      R.man.group.visible = m > 0.01;
-      R.man.group.scale.setScalar(Math.max(0.001, m));
-      R.jar.visible = m > 0.5;
-      const pour = k(t, tPour0, tPour1);
-      const go = k(t, tGo0, tGo1);
-      const x = X0 + go * 2.6;
-      const wetLen = k(t, tPour1 - 0.1, c.e(0)) * 5.2;
-      const sink = 0.11 * (1 - k(t, tFirm - 0.4, tGo0 + 0.3));
-      R.set(t, { x, sink, gait: t * (0.45 + 0.6 * go), lean: 0.25 - 0.1 * go, heap: 1.25 * (1 - k(t, tPour1, tFirm + 0.3)), pour: Math.max(0.15, pour), wet: [X0 + 1.45, X0 + 1.45 + wetLen, k(t, tPour1 - 0.2, tPour1 + 0.4)] });
-      ui.label("wet", "ஈர மணல்: கெட்டி", new V3(x + 2.6, 0.05, 0.55), win(t, tFirm, c.e(1) + 0.4, 0.25, 0.2), "cool");
-      ui.draw.push((X, tt) => {
-        tick(X, 540, 420, 140, win(t, tOk, c.e(1) + 0.5, 0.15, 0.2));
-        if (go > 0.05 && go < 0.98) {
-          const p = screen(new V3(x - 1.4, 0.4, 0));
-          for (let i = 0; i < 3; i++) arrow(X, p.x - 60 - i * 30, p.y + i * 40 - 40, Math.PI, 90, 0.8 * win(t, tGo0, tGo1, 0.2, 0.3), "#ffffff", 14);
-        }
-      });
-    },
-  };
-}
-
-// ───────────── 10. Close-up of sand grains: water bridges hold them together ─────────────
-function grains(c) {
-  const M = mats();
-  const scene = new THREE.Scene();
-  lights(scene, { sun: [-1.5, 3, 2.5], target: [0, 0, 0], color: 0xffffff, power: 2.0, hemi: [0xffffff, 0x9a8a70, 0.8], box: 1.6, env: 0.5 });
-  // A bed of grains: 3 rows deep, 4 layers, 13 across (radius ~0.06).
-  const G = [];
-  for (let ly = 0; ly < 4; ly++)
-    for (let zz = 0; zz < 3; zz++)
-      for (let i = 0; i < 13; i++) {
-        const r = 0.055 + hash(G.length, 3) * 0.012;
-        G.push({ x: (i - 6) * 0.125 + (ly % 2) * 0.062 + (zz % 2) * 0.03, y: 0.06 + ly * 0.105, z: (zz - 1) * 0.12, r, front: zz === 2 });
-      }
-  const gm = dots(scene, G.length, M.grain, 1, 16);
-  // Bridges: a squashed blue blob at each touch between neighbours in a row and between layers (front row).
-  const B = [];
-  G.forEach((a, i) => {
-    G.forEach((b, j) => {
-      if (j <= i) return;
-      const d = Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
-      if (d < 0.15) B.push({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, z: (a.z + b.z) / 2, s: 0.022 + hash(B.length, 4) * 0.008 });
-    });
-  });
-  const bm = dots(scene, B.length, M.water, 1, 12);
-  bm.castShadow = false;
-  // Falling drops.
-  const drops = dots(scene, 10, M.water, 1, 14);
-  drops.castShadow = false;
-  // A runner (a sled's wooden foot) sliding over the top at the end.
-  const runner = box(0.9, 0.1, 0.5, M.wood, 0, 0.5, 0, scene);
-  const tDrop0 = at(c, 0, 0.3), tDrop1 = at(c, 0, 0.45), tBr0 = at(c, 0, 0.45), tBr1 = at(c, 0, 0.65), tRun = at(c, 0, 0.75);
-  const keys = [
-    { t: c.s(0) - 0.4, p: [0.55, 0.75, 1.9], l: [0, 0.2, 0] },
-    { t: at(c, 0, 0.55), p: [0.25, 0.55, 1.35], l: [0, 0.2, 0] },
-    { t: c.e(0) + 0.5, p: [-0.4, 0.8, 1.7], l: [0, 0.24, 0] },
-  ];
-  return {
-    scene,
-    update(t) {
-      ui.backdrop = (X) => {
-        const g = X.createLinearGradient(0, 0, 0, H);
-        g.addColorStop(0, "#fff3d9");
-        g.addColorStop(1, "#f2c98a");
-        X.fillStyle = g;
-        X.fillRect(0, 0, W, H);
-      };
-      glide(keys, t, 36);
-      const lock = k(t, tBr0, tBr1);
-      G.forEach((g, i) => {
-        const j = (1 - lock) * 0.012;
-        setDot(gm, i, g.x + Math.sin(t * 9 + i) * j, g.y + Math.cos(t * 8 + i * 1.7) * j, g.z, g.r);
-      });
-      gm.instanceMatrix.needsUpdate = true;
-      B.forEach((b, i) => {
-        const f = clamp01((lock - hash(i, 9) * 0.5) * 2);
-        if (f < 0.01) setDot(bm, i, 0, -99, 0, 0.0001);
-        else setDot(bm, i, b.x, b.y, b.z, b.s * f, b.s * f * 0.8, b.s * f);
-      });
-      bm.instanceMatrix.needsUpdate = true;
-      for (let i = 0; i < 10; i++) {
-        const st = tDrop0 + hash(i, 11) * (tDrop1 - tDrop0);
-        const u = clamp01((t - st) / 0.45);
-        if (u <= 0 || u >= 1) setDot(drops, i, 0, -99, 0, 0.0001);
-        else setDot(drops, i, -0.6 + hash(i, 12) * 1.2, 0.9 - u * 0.55, (hash(i, 13) - 0.5) * 0.3, 0.03, 0.04, 0.03);
-      }
-      drops.instanceMatrix.needsUpdate = true;
-      const run = k(t, tRun, c.e(0) + 0.5);
-      runner.visible = run > 0.001;
-      runner.position.set(-1.4 + run * 1.4, 0.5, 0);
-      ui.label("loose", "காஞ்சது: உருளும்", new V3(-0.35, 0.42, 0.12), win(t, c.s(0) + 0.1, tBr0, 0.25, 0.2));
-      ui.label("bridge", "தண்ணி பாலம்", new V3(0.06, 0.37, 0.18), win(t, tBr1 - 0.2, c.e(0) + 0.4, 0.25, 0.2), "cool");
-      ui.draw.push((X) => tick(X, 540, 400, 120, win(t, tRun + 0.2, c.e(0) + 0.5, 0.15, 0.2)));
-    },
-  };
-}
-
-// ───────────── 11-13. The lab test (2014): right water = half the force; too much = mud ─────────────
-function lab(c) {
-  const M = mats();
-  const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0xbfe3f5);
-  lights(scene, { sun: [2, 4.5, 3.5], target: [0, 1, 0], color: 0xffffff, power: 2.2, hemi: [0xffffff, 0x8a93a6, 0.85], box: 3, env: 0.55 });
-  const floor = mesh(new THREE.PlaneGeometry(20, 20), M.labFloor, false);
-  floor.receiveShadow = true;
-  floor.rotation.x = -Math.PI / 2;
-  scene.add(floor);
-  const wall = mesh(new THREE.PlaneGeometry(20, 8), M.labWall, false);
-  wall.receiveShadow = true;
-  wall.position.set(0, 4, -2.2);
-  scene.add(wall);
-  // A window with sky, a shelf with flasks.
-  box(1.6, 1.1, 0.05, M.white, -1.6, 2.4, -2.18, scene);
-  box(1.45, 0.95, 0.02, std(0x8ccaff, { roughness: 0.2 }), -1.6, 2.4, -2.14, scene);
-  box(1.4, 0.05, 0.3, M.white, 1.6, 2.1, -2.05, scene);
-  [[1.1, 0x3fae4a], [1.45, 0xff7a1a], [1.8, 0x2f6fdb], [2.1, 0xe8392f]].forEach(([x, col], i) => {
-    const f = mesh(new THREE.CylinderGeometry(0.06, 0.1, 0.26 + i * 0.04, 16), std(col, { roughness: 0.2 }));
-    f.position.set(x, 2.25 + i * 0.02, -2.05);
-    scene.add(f);
-  });
-  // The table, turned so the tray runs away from the camera (group local +x = world -z).
-  const G = new THREE.Group();
-  G.rotation.y = Math.PI / 2;
-  scene.add(G);
-  box(2.8, 0.08, 1.1, std(0xf2a65a, { roughness: 0.6 }), 0, 0.92, 0, G);
-  for (const [x, z] of [[-1.3, -0.45], [1.3, -0.45], [-1.3, 0.45], [1.3, 0.45]]) box(0.07, 0.9, 0.07, M.labBlue, x, 0.45, z, G);
-  // The sand tray: a frame, a sand slab, a water layer (line 13).
-  const TY = 0.96;
-  for (const [w, d, x, z] of [[2.1, 0.04, 0, 0.27], [2.1, 0.04, 0, -0.27], [0.04, 0.58, -1.05, 0], [0.04, 0.58, 1.05, 0]]) box(w, 0.14, d, M.steel, x, TY + 0.07, z, G);
-  const sandM = std(0xf1c47f, { roughness: 0.95 });
-  box(2.06, 0.08, 0.5, sandM, 0, TY + 0.04, 0, G);
-  const wl = std(0x3aa2ff, { roughness: 0.05, transparent: true, opacity: 0.55, depthWrite: false });
-  const waterL = box(2.06, 0.06, 0.5, wl, 0, TY + 0.11, 0, G);
-  waterL.castShadow = false;
-  // A mini sled with a block, a string to a spring scale on a stand.
-  const mini = new THREE.Group();
-  for (const z of [-0.07, 0.07]) mini.add(box(0.36, 0.025, 0.03, M.wood, 0, 0.0125, z));
-  mini.add(box(0.3, 0.02, 0.2, M.woodDark, 0, 0.035, 0), box(0.2, 0.15, 0.16, M.block, -0.02, 0.12, 0));
-  G.add(mini);
-  box(0.05, 0.5, 0.05, M.steel, 1.2, 1.2, 0, G);
-  box(0.3, 0.05, 0.3, M.steel, 1.2, 0.98, 0, G);
-  const scale = mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.26, 18), M.red);
-  scale.rotation.z = Math.PI / 2;
-  scale.position.set(1.02, 1.38, 0);
-  G.add(scale);
-  const string = stick(M.tyre, 0.004, 6);
-  scene.add(string);
-  const sci = person("Casual_Female", { height: 1.62, colors: { Skin: SKIN.light, Shirt: 0xffffff, Pants: 0x2b3a55, Hair: 0x5a3a22 } });
-  sci.group.position.set(-1.15, 0, -1.4);
-  sci.group.rotation.y = 0.9;
-  scene.add(sci.group);
-  const DRY = new THREE.Color(0xf1c47f), WET = new THREE.Color(0xc08850), MUD = new THREE.Color(0x6e4a2c);
-  const tIn = at(c, 0, 0.55);
-  const tWet0 = c.s(1), tWet1 = at(c, 1, 0.3), tSl0 = at(c, 1, 0.35), tSl1 = at(c, 1, 0.9);
-  const tFl0 = at(c, 2, 0.1), tFl1 = at(c, 2, 0.45), tX = at(c, 2, 0.8);
-  const keys = [
-    { t: c.s(0) - 0.4, p: [1.6, 2.9, 4.2], l: [-0.3, 1.0, -0.4] },
-    { t: c.e(0), p: [1.1, 2.7, 3.4], l: [-0.15, 1.0, -0.3] },
-    { t: at(c, 1, 0.5), p: [0.7, 2.6, 2.9], l: [0, 0.98, -0.2] },
-    { t: c.e(1), p: [0.6, 2.6, 2.8], l: [0, 0.98, -0.2] },
-    { t: c.e(2) + 0.5, p: [-0.5, 2.5, 2.8], l: [0, 0.98, -0.1] },
-  ];
-  return {
-    scene,
-    update(t) {
-      glide(keys, t, 36);
-      sci.pose("Idle", t);
-      const inn = k(t, tIn - 0.3, tIn);
-      mini.visible = inn > 0.001;
-      const slide = k(t, tSl0, tSl1);
-      const flood = k(t, tFl0, tFl1);
-      const sinkM = 0.045 * k(t, tFl1 - 0.2, tFl1 + 0.6);
-      mini.position.set(-0.75 + slide * 1.0, TY + 0.08 + (1 - inn) * 0.5 - sinkM, 0);
-      const wetF = k(t, tWet0, tWet1);
-      sandM.color.copy(DRY).lerp(WET, wetF).lerp(MUD, flood);
-      sandM.roughness = 0.95 - 0.6 * flood;
-      waterL.visible = flood > 0.01;
-      waterL.scale.y = Math.max(0.01, flood);
-      waterL.position.y = TY + 0.08 + 0.03 * flood;
-      G.updateMatrixWorld(true);
-      setStick(string, mini.localToWorld(new V3(0.18, 0.05, 0)), G.localToWorld(new V3(0.89, 1.38, 0)));
-      string.visible = inn > 0.5;
-      ui.label("lab", "ஆம்ஸ்டர்டாம் லேப் · 2014", new V3(0, 1.25, 0), win(t, c.s(0) + 0.3, c.e(0) + 0.3, 0.25, 0.2), "cool");
-      // Line 12: a big force dial, the needle drops from 100 to 50; 8 pullers become 4.
-      const da = win(t, c.s(1), c.e(2) + 0.4, 0.25, 0.2);
-      const v = 100 - 50 * k(t, at(c, 1, 0.3), at(c, 1, 0.75)) + 50 * k(t, tFl1, tX);
-      ui.draw.push((X) => dial(X, 540, 470, 190, v, `${Math.round(v)}%`, da));
-      ui.draw.push((X) => crew(X, 540, 680, 8 - Math.round(4 * k(t, at(c, 1, 0.5), at(c, 1, 0.8))), win(t, at(c, 1, 0.3), c.e(1) + 0.3, 0.25, 0.2)));
-      ui.label("half", "சக்தி பாதி!", new V3(0.0, 1.12, 0.25), win(t, at(c, 1, 0.8), c.e(1) + 0.3, 0.2, 0.2), "good");
-      ui.label("mud", "ரொம்ப தண்ணி = சேறு", new V3(-0.3, 1.12, 0.25), win(t, tFl1, c.e(2) + 0.4, 0.25, 0.2), "hot");
-      ui.draw.push((X) => {
-        tick(X, 860, 470, 110, win(t, at(c, 1, 0.82), c.e(1) + 0.2, 0.15, 0.2));
-        cross(X, 860, 470, 130, win(t, tX, c.e(2) + 0.5, 0.15, 0.2));
-      });
-    },
-  };
 }
 /** A force gauge (2D): half-dial with a needle, value 0-100 %. */
 function dial(X, x, y, r, v, txt, a) {
   if (a <= 0.003) return;
   X.save();
   X.globalAlpha = Math.min(1, a * 1.5);
-  X.shadowColor = "rgba(0,0,0,.25)";
+  X.shadowColor = "rgba(0,0,0,.3)";
   X.shadowBlur = 18;
   X.fillStyle = "#ffffff";
   X.beginPath();
@@ -737,10 +79,9 @@ function dial(X, x, y, r, v, txt, a) {
   X.closePath();
   X.fill();
   X.shadowColor = "transparent";
-  const segs = [["#22b04b", 0, 0.5], ["#ffb020", 0.5, 0.8], ["#e5262b", 0.8, 1]];
-  for (const [col, a0, a1] of segs) {
+  for (const [col, a0, a1] of [["#22b04b", 0, 0.5], ["#ffb020", 0.5, 0.8], ["#e5262b", 0.8, 1]]) {
     X.strokeStyle = col;
-    X.lineWidth = 30;
+    X.lineWidth = 28;
     X.beginPath();
     X.arc(x, y, r - 10, Math.PI + a0 * Math.PI, Math.PI + a1 * Math.PI);
     X.stroke();
@@ -760,348 +101,576 @@ function dial(X, x, y, r, v, txt, a) {
   X.restore();
   bigText(X, txt, x, y + 92, 84, { a });
 }
-/** A row of `n` of 8 little puller icons (2D). */
-function crew(X, x, y, n, a) {
-  if (a <= 0.003) return;
-  X.save();
-  for (let i = 0; i < 8; i++) {
-    const px = x - 3.5 * 78 + i * 78;
-    X.globalAlpha = Math.min(1, a * 1.5) * (i < n ? 1 : 0.18);
-    X.fillStyle = i < n ? "#ff8a1f" : "#8a93a6";
-    X.strokeStyle = "#ffffff";
-    X.lineWidth = 6;
-    X.beginPath();
-    X.arc(px, y - 30, 17, 0, 7);
-    X.fill();
-    X.stroke();
-    X.beginPath();
-    X.roundRect(px - 20, y - 8, 40, 56, 14);
-    X.fill();
-    X.stroke();
-  }
-  X.restore();
-}
 
-// ───────────── 14-16. The tomb painting of Djehutihotep: a man pours water in front of the sled ─────────────
-const MW = 4.4, MH = 2.2, MY = 2.3; // mural size and centre height
-function muralTexture() {
-  const S = 2048, SH = 1024;
+/** Soft-edged mask for the wet strip (green channel = alpha): ragged long sides, a soft tail at the far end. */
+function wetMask() {
+  const S = 256, T = 128;
   const c = document.createElement("canvas");
   c.width = S;
-  c.height = SH;
+  c.height = T;
   const g = c.getContext("2d");
-  // Aged plaster.
-  g.fillStyle = "#ecd6a4";
-  g.fillRect(0, 0, S, SH);
-  for (let i = 0; i < 260; i++) {
-    g.globalAlpha = 0.07 + hash(i, 1) * 0.08;
-    g.fillStyle = hash(i, 2) > 0.5 ? "#d9bb80" : "#f6e6c0";
-    g.beginPath();
-    g.arc(hash(i, 3) * S, hash(i, 4) * SH, 20 + hash(i, 5) * 90, 0, 7);
-    g.fill();
-  }
-  g.globalAlpha = 1;
-  // Border bands.
-  const bands = ["#2f5fa8", "#ecd6a4", "#c2452d", "#ecd6a4", "#e3a92b"];
-  bands.forEach((col, i) => {
-    g.fillStyle = col;
-    g.fillRect(0, i * 12, S, 12);
-    g.fillRect(0, SH - (i + 1) * 12, S, 12);
-  });
-  const ground = 900;
-  g.strokeStyle = "#5a3a1e";
-  g.lineWidth = 5;
-  g.beginPath();
-  g.moveTo(40, ground);
-  g.lineTo(S - 40, ground);
-  g.stroke();
-  const SKINC = "#b4532a", HAIR = "#1b1410", KILT = "#f7f1e3", LINE = "#3b2614";
-  /** An Egyptian-style figure facing right, feet at (x, y), height s. pose: "pull" | "pour" | "clap" | "carry". */
-  function fig(x, y, s, pose = "pull") {
-    g.lineJoin = g.lineCap = "round";
-    g.strokeStyle = SKINC;
-    g.lineWidth = s * 0.07;
-    // legs in stride
-    g.beginPath();
-    g.moveTo(x, y - s * 0.45);
-    g.lineTo(x - s * 0.13, y);
-    g.moveTo(x, y - s * 0.45);
-    g.lineTo(x + s * 0.16, y);
-    g.stroke();
-    // kilt
-    g.fillStyle = KILT;
-    g.strokeStyle = LINE;
-    g.lineWidth = 2;
-    g.beginPath();
-    g.moveTo(x - s * 0.09, y - s * 0.62);
-    g.lineTo(x + s * 0.09, y - s * 0.62);
-    g.lineTo(x + s * 0.16, y - s * 0.4);
-    g.lineTo(x - s * 0.14, y - s * 0.4);
-    g.closePath();
-    g.fill();
-    g.stroke();
-    // torso
-    g.fillStyle = SKINC;
-    g.beginPath();
-    g.moveTo(x - s * 0.13, y - s * 0.95);
-    g.lineTo(x + s * 0.13, y - s * 0.95);
-    g.lineTo(x + s * 0.07, y - s * 0.62);
-    g.lineTo(x - s * 0.08, y - s * 0.62);
-    g.closePath();
-    g.fill();
-    // arms
-    g.strokeStyle = SKINC;
-    g.lineWidth = s * 0.055;
-    g.beginPath();
-    if (pose === "pull") {
-      g.moveTo(x + s * 0.08, y - s * 0.9);
-      g.lineTo(x - s * 0.18, y - s * 0.72);
-      g.moveTo(x - s * 0.08, y - s * 0.9);
-      g.lineTo(x - s * 0.24, y - s * 0.76);
-    } else if (pose === "pour") {
-      g.moveTo(x + s * 0.08, y - s * 0.9);
-      g.lineTo(x + s * 0.3, y - s * 0.8);
-      g.moveTo(x - s * 0.06, y - s * 0.9);
-      g.lineTo(x + s * 0.26, y - s * 0.68);
-    } else if (pose === "clap") {
-      g.moveTo(x + s * 0.08, y - s * 0.9);
-      g.lineTo(x + s * 0.2, y - s * 1.12);
-      g.moveTo(x - s * 0.06, y - s * 0.9);
-      g.lineTo(x + s * 0.16, y - s * 1.14);
-    } else {
-      g.moveTo(x + s * 0.08, y - s * 0.92);
-      g.lineTo(x + s * 0.12, y - s * 1.16);
-      g.moveTo(x - s * 0.06, y - s * 0.92);
-      g.lineTo(x - s * 0.02, y - s * 1.16);
+  const img = g.createImageData(S, T);
+  const nz = (x, s) => {
+    const i = Math.floor(x), f = x - i, u = f * f * (3 - 2 * f);
+    return lerp(hash(i, s), hash(i + 1, s), u);
+  };
+  for (let y = 0; y < T; y++)
+    for (let x = 0; x < S; x++) {
+      const u = x / (S - 1), v = y / (T - 1);
+      const e = Math.min(v, 1 - v) + (nz(u * 22, v < 0.5 ? 3 : 4) - 0.5) * 0.12 + (nz(u * 61, v < 0.5 ? 5 : 6) - 0.5) * 0.05;
+      const tail = 1 - u + (nz(v * 9, 7) - 0.5) * 0.06;
+      const a = THREE.MathUtils.smoothstep(e, 0.04, 0.24) * THREE.MathUtils.smoothstep(u, 0, 0.03) * THREE.MathUtils.smoothstep(tail, 0, 0.1);
+      const i = (y * S + x) * 4;
+      img.data[i] = img.data[i + 1] = img.data[i + 2] = Math.round(255 * a);
+      img.data[i + 3] = 255;
     }
-    g.stroke();
-    if (pose === "carry") {
-      g.fillStyle = "#c8643a";
-      g.beginPath();
-      g.ellipse(x + s * 0.05, y - s * 1.28, s * 0.11, s * 0.13, 0, 0, 7);
-      g.fill();
-    }
-    // head + hair
-    g.fillStyle = SKINC;
-    g.beginPath();
-    g.arc(x + s * 0.02, y - s * 1.06, s * 0.09, 0, 7);
-    g.fill();
-    g.fillStyle = HAIR;
-    g.beginPath();
-    g.moveTo(x - s * 0.08, y - s * 1.14);
-    g.quadraticCurveTo(x + s * 0.02, y - s * 1.2, x + s * 0.09, y - s * 1.11);
-    g.lineTo(x - s * 0.02, y - s * 1.08);
-    g.lineTo(x - s * 0.07, y - s * 0.98);
-    g.closePath();
-    g.fill();
-    g.fillStyle = "#ffffff";
-    g.beginPath();
-    g.arc(x + s * 0.06, y - s * 1.07, s * 0.014, 0, 7);
-    g.fill();
-  }
-  // The sled.
-  g.fillStyle = "#8a5a2e";
-  g.fillRect(250, ground - 34, 640, 30);
-  g.beginPath();
-  g.moveTo(890, ground - 34);
-  g.quadraticCurveTo(940, ground - 40, 950, ground - 80);
-  g.lineTo(935, ground - 84);
-  g.quadraticCurveTo(925, ground - 50, 890, ground - 4);
-  g.fill();
-  // The giant seated statue on it.
-  const st = "#e2c38a";
-  g.fillStyle = st;
-  g.strokeStyle = LINE;
-  g.lineWidth = 4;
-  g.beginPath();
-  g.rect(300, ground - 300, 380, 266); // throne
-  g.fill();
-  g.stroke();
-  g.beginPath();
-  g.moveTo(520, ground - 300);
-  g.lineTo(800, ground - 300);
-  g.lineTo(800, ground - 34);
-  g.lineTo(700, ground - 34);
-  g.lineTo(700, ground - 230);
-  g.lineTo(520, ground - 230);
-  g.closePath(); // lap and shins
-  g.fill();
-  g.stroke();
-  g.beginPath();
-  g.moveTo(400, ground - 300);
-  g.lineTo(580, ground - 300);
-  g.lineTo(600, ground - 560);
-  g.lineTo(390, ground - 560);
-  g.closePath(); // torso
-  g.fill();
-  g.stroke();
-  // Head with a striped headdress.
-  g.beginPath();
-  g.moveTo(400, ground - 560);
-  g.lineTo(590, ground - 560);
-  g.lineTo(570, ground - 700);
-  g.quadraticCurveTo(495, ground - 760, 420, ground - 700);
-  g.closePath();
-  g.fillStyle = "#2f5fa8";
-  g.fill();
-  g.stroke();
-  g.strokeStyle = "#e3a92b";
-  g.lineWidth = 8;
-  for (let i = 0; i < 6; i++) {
-    g.beginPath();
-    g.moveTo(410 + i * 30, ground - 565);
-    g.lineTo(425 + i * 26, ground - 715);
-    g.stroke();
-  }
-  g.fillStyle = st;
-  g.strokeStyle = LINE;
-  g.lineWidth = 4;
-  g.beginPath();
-  g.ellipse(560, ground - 630, 48, 62, 0, 0, 7);
-  g.fill();
-  g.stroke();
-  g.fillStyle = LINE;
-  g.beginPath();
-  g.arc(578, ground - 645, 7, 0, 7);
-  g.fill();
-  // A man on the statue's knee clapping the rhythm.
-  fig(735, ground - 300, 120, "clap");
-  // The pourer on the sled's front, and the water falling to the sand.
-  fig(900, ground - 84, 150, "pour");
-  g.fillStyle = "#c8643a";
-  g.beginPath();
-  g.ellipse(950, ground - 192, 18, 26, -1.0, 0, 7);
-  g.fill();
-  g.strokeStyle = "#2f7fd8";
-  g.lineWidth = 7;
-  for (let i = 0; i < 3; i++) {
-    g.beginPath();
-    let y = ground - 182;
-    g.moveTo(968 + i * 10, y);
-    while (y < ground - 6) {
-      y += 18;
-      g.lineTo(968 + i * 10 + (((y / 18) | 0) % 2 ? 9 : -9), y);
-    }
-    g.stroke();
-  }
-  g.fillStyle = "#2f7fd8";
-  g.beginPath();
-  g.ellipse(985, ground - 2, 60, 9, 0, 0, 7);
-  g.fill();
-  // Four rows of pullers with ropes from the sled.
-  const rows = [370, 545, 720, 895];
-  rows.forEach((ry, ri) => {
-    if (ri < 3) {
-      g.strokeStyle = "rgba(90,58,30,.55)";
-      g.lineWidth = 3;
-      g.beginPath();
-      g.moveTo(1010, ry + 8);
-      g.lineTo(S - 40, ry + 8);
-      g.stroke();
-    }
-    g.strokeStyle = "#7a5a2e";
-    g.lineWidth = 6;
-    g.beginPath();
-    g.moveTo(940, ground - 70);
-    g.lineTo(1060, ry - 140 * 0.74);
-    g.lineTo(S - 60, ry - 140 * 0.74);
-    g.stroke();
-    for (let i = 0; i < 8; i++) fig(1100 + i * 115 + (ri % 2) * 30, ry, 140, "pull");
-  });
-  // Water carriers behind the statue.
-  fig(120, ground, 150, "carry");
-  fig(210, ground, 150, "carry");
+  g.putImageData(img, 0, 0);
   const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 8;
+  t.colorSpace = THREE.NoColorSpace;
   return t;
 }
-/** Mural pixel (0-2048, 0-1024) → world point on the wall. */
-const muralPt = (px, py) => new V3(-MW / 2 + (MW * px) / 2048, MY + MH / 2 - (MH * py) / 1024, 0.02);
-function painting(c) {
-  const M = mats();
-  const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0xe9cf9c);
-  lights(scene, { sun: [1.5, 6, 8], target: [0, 2.2, 0], color: 0xfff0d8, power: 2.3, hemi: [0xfff6e6, 0x9a7a55, 0.9], box: 6, env: 0.6 });
-  const wall = mesh(new THREE.PlaneGeometry(16, 8), M.wall, false);
-  wall.receiveShadow = true;
-  wall.position.set(0, 4, 0);
-  scene.add(wall);
-  const floor = mesh(new THREE.PlaneGeometry(16, 20), M.floorStone, false);
-  floor.receiveShadow = true;
-  floor.rotation.x = -Math.PI / 2;
-  scene.add(floor);
-  const mural = mesh(new THREE.PlaneGeometry(MW, MH), new THREE.MeshStandardMaterial({ map: muralTexture(), roughness: 0.85 }), false);
-  mural.receiveShadow = true;
-  mural.position.set(0, MY, 0.015);
-  scene.add(mural);
-  // A carved frame round it, two lotus columns.
-  for (const [w, h, x, y] of [[MW + 0.24, 0.12, 0, MY + MH / 2 + 0.06], [MW + 0.24, 0.12, 0, MY - MH / 2 - 0.06], [0.12, MH, -MW / 2 - 0.06, MY], [0.12, MH, MW / 2 + 0.06, MY]]) box(w, h, 0.08, M.woodDark, x, y, 0.04, scene);
-  for (const x of [-3.3, 3.3]) {
-    const col = mesh(new THREE.CylinderGeometry(0.32, 0.36, 5, 24), M.pyr);
-    col.position.set(x, 2.5, 0.7);
-    scene.add(col);
-    const cap = mesh(new THREE.CylinderGeometry(0.55, 0.32, 0.6, 24), M.lotus);
-    cap.position.set(x, 5.2, 0.7);
-    scene.add(cap);
-    for (const y of [0.9, 4.4]) {
-      const b = mesh(new THREE.TorusGeometry(0.34, 0.04, 8, 24), M.jarBand, false);
-      b.rotation.x = Math.PI / 2;
-      b.position.set(x, y, 0.7);
-      scene.add(b);
-    }
+
+const SAND = 0xf3d8ac;
+const WLEN = 8, WW = 1.9; // wet strip size (it is scaled along x from its start)
+let MAT = null;
+function mats() {
+  if (MAT) return MAT;
+  const mask = wetMask();
+  mask.repeat.set(1 / WLEN, 1 / WW);
+  mask.offset.set(0, 0.5);
+  MAT = {
+    stone: pbr("rock_boulder_dry", { tile: 1.7, color: 0xfff0d4 }),
+    pyr: pbr("sandstone_blocks_05", { tile: 2.2, color: 0xe8cfa2 }),
+    pyrFar: pbr("sandstone_blocks_05", { tile: 1.6, color: 0xe6cca0 }),
+    wood: pbr("raw_wooden_floor_01", { tile: 0.9, color: 0xa88866 }),
+    clay: pbr("clay_plaster", { repeat: [3, 1.5], color: 0xc4744a, side: THREE.DoubleSide }),
+    wet: pbr("coast_sand_01", { tile: 2.2, color: 0x58391f, roughness: 0.4, transparent: true, opacity: 1, depthWrite: false, alphaMap: mask, polygonOffset: true, polygonOffsetFactor: -2 }),
+    stream: new THREE.MeshPhysicalMaterial({ color: 0xa9cfdc, roughness: 0.08, clearcoat: 0.6, clearcoatRoughness: 0.05, transparent: true, opacity: 0.62, depthWrite: false, ior: 1.33 }),
+    drop: new THREE.MeshPhysicalMaterial({ color: 0xd6eef4, roughness: 0.03, clearcoat: 1, transparent: true, opacity: 0.7, depthWrite: false, ior: 1.33 }),
+    grain: pbr("rock_boulder_dry", { repeat: [1, 1], roughness: 0.7 }),
+    bridge: new THREE.MeshPhysicalMaterial({ color: 0x9fd2ea, roughness: 0.03, clearcoat: 1, clearcoatRoughness: 0.02, transparent: true, opacity: 0.78, depthWrite: false, ior: 1.33 }),
+  };
+  return MAT;
+}
+
+// ───────────── the desert ─────────────
+/** A stepped pyramid of N courses (base B, height Hh) at (x, z). */
+function pyramid(scene, x, z, B, Hh, N, mat, rot = 0) {
+  const g = new THREE.Group();
+  const h = Hh / N;
+  for (let i = 0; i < N; i++) {
+    const s = B * (1 - i / N);
+    const m = rbox(s, h, s, mat, 0, h * (i + 0.5), 0, g, { bevel: Math.min(0.25, h * 0.18), uvShift: [hash(i, 2) * 3, 0] });
+    m.castShadow = false;
   }
-  const dust = sprites(scene, 14, { color: 0xfff1c8 });
-  const P = muralPt(985, 890); // the water on the sand
-  const MAN = muralPt(930, 760);
-  const tRing = at(c, 1, 0.72), tName = at(c, 2, 0.1);
+  g.position.set(x, 0, z);
+  g.rotation.y = rot;
+  scene.add(g);
+  return g;
+}
+/** Sky, sand to the horizon, pyramids (near = one big pyramid filling the frame, else small far ones). */
+function desert(scene, { near = false, hdri = SUNNY, target = [1, 0.4, 0], box = 5, sunFrom = [-1, 0.9], exposure = 1 } = {}) {
+  const M = mats();
+  realSky(scene, { hdri, sunFrom, target, box, fog: 0.0032, exposure });
+  const gr = ground(scene, "coast_sand_01", { tile: 2.2, color: SAND, size: 420, fade: [80, 190] });
+  if (near) {
+    pyramid(scene, 0, -120, 64, 40, 30, M.pyr, 0.06);
+    pyramid(scene, -52, -165, 46, 29, 22, M.pyr, 0.3);
+    pyramid(scene, 40, -170, 28, 18, 16, M.pyr, -0.2);
+  } else {
+    pyramid(scene, -70, -120, 30, 19, 18, M.pyrFar, 0.4);
+    pyramid(scene, -100, -92, 20, 13, 14, M.pyrFar, 0.1);
+    pyramid(scene, -38, -146, 22, 14, 14, M.pyrFar, 0.2);
+  }
+  return gr;
+}
+
+/**
+ * Sand pushed up round the sledge (pull scene): a height field drawn with the ground's own material and
+ * world UVs, so where it is flat it is the ground. set(heap, sink, sx): heaps in front of the runner noses,
+ * rims along the sunk runners; sx = the sledge's x.
+ */
+function sandField(scene, mat) {
+  const X0 = -2.1, X1 = 2.9, Z0 = -1.15, Z1 = 1.15, NX = 110, NZ = 50;
+  const g = new THREE.PlaneGeometry(X1 - X0, Z1 - Z0, NX, NZ).rotateX(-Math.PI / 2).translate((X0 + X1) / 2, 0, (Z0 + Z1) / 2);
+  worldUV(g);
+  const m = new THREE.Mesh(g, mat);
+  m.receiveShadow = true;
+  m.renderOrder = -1;
+  m.position.y = 0.002;
+  m.frustumCulled = false;
+  scene.add(m);
+  const P = g.attributes.position;
+  const sm = (a, b, x) => THREE.MathUtils.smoothstep(x, a, b);
+  return {
+    set(heap, sink, sx) {
+      m.visible = heap > 0.004 || sink > 0.004;
+      if (!m.visible) return;
+      for (let i = 0; i < P.count; i++) {
+        const x = P.getX(i) - sx, z = P.getZ(i), az = Math.abs(z);
+        const n = 1 + 0.22 * Math.sin(z * 23 + x * 9) * Math.sin(z * 7 - x * 13 + 1.3);
+        let h = 0;
+        if (heap > 0.004) {
+          for (const s of [-1, 1]) h += 0.15 * Math.exp(-(((x - 1.97) / 0.15) ** 2) - (((z - s * RZ) / 0.25) ** 2));
+          h += 0.05 * Math.exp(-(((x - 1.93) / 0.2) ** 2)) * Math.exp(-((z / 0.85) ** 4));
+          h *= heap * n;
+        }
+        if (sink > 0.004) {
+          const along = sm(-1.95, -1.6, x) * (1 - sm(1.45, 1.85, x));
+          h += sink * 0.1 * along * n * (Math.exp(-(((az - RZ - 0.12) / 0.045) ** 2)) + 0.8 * Math.exp(-(((az - RZ + 0.12) / 0.045) ** 2)));
+        }
+        P.setY(i, h);
+      }
+      P.needsUpdate = true;
+      g.computeVertexNormals();
+    },
+  };
+}
+
+// ───────────── the sledge rig ─────────────
+const DECK = 0.32; // crossbeam tops (the block sits here)
+const DECKTOP = 0.38; // front deck plank top (the jar)
+const BX = -0.25; // block centre x
+const TIP = new V3(1.74, 0.37, 0); // rope tie point on each runner nose (z = ±RZ)
+const RZ = 0.5;
+const LR = 16; // pull rope length (its far end is well out of frame)
+const TIPANG = 1.75; // jar tilt when pouring (rad)
+let ROPEP = null;
+const ropeProto = () => (ROPEP ??= rope(new THREE.LineCurve3(new V3(0, 0, 0), new V3(LR, 0, 0)), { radius: 0.024, pitch: 0.16, color: 0xc4a274 }));
+function lashCurve(x) {
+  const P = [[0.26, -0.585], [0.9, -0.58], [1.44, -0.578], [1.5, -0.5], [1.505, 0], [1.5, 0.5], [1.44, 0.578], [0.9, 0.58], [0.26, 0.585]];
+  return new THREE.CatmullRomCurve3(P.map(([y, z]) => new V3(x, y, z)));
+}
+
+/** The sledge with its block, lashings, pull ropes, the jar, the stream, the wet strip and the sand heaps. */
+function rig(scene, { ropes = 2, groundMat = null } = {}) {
+  const M = mats();
+  const g = new THREE.Group();
+  scene.add(g);
+  // Runners: a side profile with an upturned nose, extruded across.
+  const sh = new THREE.Shape();
+  sh.moveTo(-1.74, 0.03);
+  sh.lineTo(1.2, 0.02);
+  sh.quadraticCurveTo(1.62, 0.04, 1.8, 0.36);
+  sh.lineTo(1.68, 0.43);
+  sh.quadraticCurveTo(1.5, 0.22, 1.18, 0.2);
+  sh.lineTo(-1.7, 0.2);
+  sh.lineTo(-1.76, 0.12);
+  sh.closePath();
+  const rg = new THREE.ExtrudeGeometry(sh, { depth: 0.14, bevelEnabled: true, bevelSize: 0.015, bevelThickness: 0.015, bevelSegments: 2, curveSegments: 10 });
+  rg.translate(0, 0, -0.07);
+  worldUV(rg);
+  for (const z of [-RZ, RZ]) {
+    const r = mesh(rg, M.wood);
+    r.position.z = z;
+    g.add(r);
+  }
+  // Crossbeams on the runners, a front deck plank.
+  [-1.45, -0.85, -0.25, 0.35, 0.95].forEach((x, i) => rbox(0.16, 0.12, 1.34, M.wood, x, 0.26, 0, g, { bevel: 0.02, uvShift: [i * 0.37, 0] }));
+  rbox(0.14, 0.12, 1.3, M.wood, 1.3, 0.27, 0, g, { bevel: 0.02, uvShift: [0.5, 0.2] });
+  rbox(0.52, 0.05, 1.12, M.wood, 1.14, 0.355, 0, g, { bevel: 0.012, uvShift: [0.2, 0.6] });
+  // The block.
+  const block = rbox(2.0, 1.15, 1.1, M.stone, BX, DECK + 0.575, 0, g, { bevel: 0.05 });
+  // Lashings over the block.
+  const lash = [-0.85, 0.35].map((x) => {
+    const r = rope(lashCurve(x), { radius: 0.02, pitch: 0.07, color: 0xb8956a });
+    g.add(r);
+    return r;
+  });
+  // Pull ropes: fanned out ahead, rising to hand height far away (or lying slack on the sand).
+  const pulls = [];
+  const per = Math.max(1, ropes / 2);
+  for (const side of [-1, 1])
+    for (let j = 0; j < per; j++) {
+      const r = ropeProto().clone();
+      r.position.set(TIP.x, TIP.y, side * RZ);
+      g.add(r);
+      const off = side * (per === 1 ? 0.22 : 0.3 + j * 0.9);
+      // Ropes that can fade away (the force scene: 8 ropes → 4) get their own see-through material.
+      let fm = null;
+      if (j >= 2) {
+        fm = r.children[0].material.clone();
+        fm.transparent = true;
+        r.traverse((o) => o.isMesh && (o.material = fm));
+      }
+      pulls.push({ r, side, j, fm, dT: new V3(LR, 0.62 + 0.1 * hash(j, side + 3), off).normalize() });
+    }
+  // The jar: tips forward over the deck's front edge (pivot at the deck surface).
+  const jarG = new THREE.Group();
+  const prof = [[0.001, 0], [0.12, 0.005], [0.19, 0.06], [0.235, 0.17], [0.225, 0.29], [0.16, 0.38], [0.095, 0.43], [0.088, 0.47], [0.105, 0.5], [0.092, 0.515], [0.08, 0.505]];
+  const jm = mesh(new THREE.LatheGeometry(prof.map(([r, y]) => new V2(r, y)), 36), M.clay);
+  jm.position.x = -0.2;
+  jarG.add(jm);
+  jarG.position.set(1.36, DECKTOP, 0);
+  g.add(jarG);
+  // The stream (sledge-local, from the mouth at full tilt), grown with drawRange.
+  jarG.rotation.z = -TIPANG;
+  jarG.updateMatrix();
+  const mouth = new V3(-0.2 + 0.07, 0.5, 0).applyMatrix4(jarG.matrix);
+  jarG.rotation.z = 0;
+  const IMP = new V3(mouth.x + 0.16, 0.004, 0);
+  const sp = [];
+  for (let i = 0; i <= 8; i++) {
+    const s = i / 8;
+    sp.push(new V3(mouth.x + 0.16 * Math.sqrt(s), lerp(mouth.y, 0.004, s * s), 0));
+  }
+  const NS = 40, NR = 8;
+  const stream = mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(sp), NS, 0.02, NR, false), M.stream, false);
+  stream.renderOrder = 3;
+  g.add(stream);
+  const splash = sprites(scene, 12, { color: 0xffffff });
+  const drops = dots(scene, 10, M.drop, 1, 10);
+  drops.castShadow = false;
+  // Contact shadow, the wet strip, sand heaps in front of the runners and rims along them.
+  const shade = blob(scene, 0, 0, 4.1, 1.8, 0.42);
+  const wg = new THREE.PlaneGeometry(WLEN, WW).rotateX(-Math.PI / 2).translate(WLEN / 2, 0, 0);
+  worldUV(wg);
+  const wet = new THREE.Mesh(wg, M.wet);
+  wet.receiveShadow = true;
+  wet.renderOrder = 1;
+  wet.position.y = 0.006;
+  scene.add(wet);
+  const field = groundMat ? sandField(scene, groundMat) : null;
+  const tmp = new V3(), dd = new V3();
+  return {
+    g, block, pulls, IMP,
+    /** Everything at time t from the plain numbers in P (pure). */
+    pose(t, P) {
+      const { x = 0, sink = 0, block: bl = 1, lash: la = 1, rope: ro = 1, slack = null, jarIn = 0, tip = 0, flow = 0, wet: wr = [0, 0], heap = 0, shake = 0 } = P;
+      g.position.set(x + shake * 0.01 * Math.sin(t * 43), -0.16 * sink, 0);
+      shade.position.x = x;
+      block.visible = bl > 0.001;
+      block.position.y = DECK + 0.575 + 2.6 * (1 - bl * bl);
+      lash.forEach((r) => {
+        r.visible = la > 0.001;
+        r.scale.y = Math.max(0.001, la);
+      });
+      for (const p of pulls) {
+        p.r.visible = ro > 0.001;
+        p.r.scale.x = Math.max(0.001, ro);
+        const s = slack ? slack(p) : 0;
+        if (p.fm) p.fm.opacity = 1 - s;
+        if (s > 0.99) p.r.visible = false;
+        dd.copy(p.dT);
+        if (shake) dd.y += 0.0015 * Math.sin(t * 61 + p.j * 2 + p.side);
+        p.r.quaternion.setFromUnitVectors(XAX, dd.normalize());
+      }
+      jarG.visible = jarIn > 0.001;
+      jarG.position.y = DECKTOP + (1 - jarIn) * (1 - jarIn) * 1.4;
+      jarG.rotation.z = -TIPANG * ease(tip);
+      stream.visible = flow > 0.01;
+      stream.geometry.setDrawRange(0, Math.ceil(flow * NS) * NR * 6);
+      g.updateMatrixWorld(true);
+      const ip = g.localToWorld(tmp.copy(IMP));
+      const on = flow > 0.95;
+      splash.forEach((s, i) => {
+        const u = fract(t * 1.6 + hash(i, 1));
+        setSprite(s, ip.x + (hash(i, 2) - 0.3) * 0.22 * u, Math.max(0.01, -0.16 * sink) + 0.02 + Math.sin(u * Math.PI) * 0.09, ip.z + (hash(i, 3) - 0.5) * 0.25 * u, 0.05 + 0.05 * hash(i, 4), on ? 0.7 * (1 - u) : 0);
+      });
+      for (let i = 0; i < 10; i++) {
+        const u = fract(t * 1.9 + hash(i, 5));
+        if (!on) setDot(drops, i, 0, -99, 0, 0.0001);
+        else setDot(drops, i, ip.x + (hash(i, 6) - 0.3) * 0.3 * u, 0.02 + Math.sin(u * Math.PI) * 0.16, ip.z + (hash(i, 7) - 0.5) * 0.3 * u, 0.012 + 0.008 * hash(i, 8));
+      }
+      drops.instanceMatrix.needsUpdate = true;
+      const wl = wr[1] - wr[0];
+      wet.visible = wl > 0.02;
+      wet.position.x = wr[0];
+      wet.scale.x = Math.max(0.001, wl / WLEN);
+      if (field) field.set(heap, sink, x);
+    },
+  };
+}
+
+// ───────────── 1 + 17. Hook / outro: the block on its sledge, the jar pouring water on the sand in front ─────────────
+function hero(c, tl, mode) {
+  const scene = new THREE.Scene();
+  desert(scene, { target: [1, 0.4, 0], box: 4.5 });
+  const R = rig(scene, { ropes: 2 });
+  const t0 = mode === "end" ? c.s(0) - 0.35 : 0;
   const keys = [
-    { t: c.s(0) - 0.4, p: [0.8, 2.0, 15.5], l: [0, 2.3, 0] },
-    { t: c.e(0), p: [0.2, 2.3, 11.2], l: [0, 2.3, 0] },
-    { t: at(c, 1, 0.45), p: [-0.6, 2.25, 5.6], l: [-0.6, 2.2, 0] },
-    { t: c.e(1), p: [-0.45, 2.0, 3.6], l: [-0.45, 2.0, 0] },
-    { t: c.e(2) + 0.5, p: [-0.2, 2.3, 7.4], l: [-0.2, 2.1, 0] },
+    { t: t0, p: [7.3, 1.85, 5.5], l: [0.55, 0.62, 0] },
+    { t: c.e(0) + 0.3, p: [6.9, 1.75, 5.1], l: [0.65, 0.6, 0] },
   ];
   return {
     scene,
     update(t) {
-      glide(keys, t, 40);
-      dust.forEach((s, i) => {
-        const u = fract(t * 0.08 + hash(i, 2));
-        setSprite(s, -3 + hash(i, 3) * 6, 0.5 + u * 4, 1 + hash(i, 4) * 3, 0.05 + hash(i, 5) * 0.05, 0.6 * Math.sin(u * Math.PI));
-      });
-      ui.label("old", "~3,900 வருஷம் பழசு", muralPt(1024, 40).add(new V3(0, 0.05, 0)), win(t, at(c, 0, 0.5), c.e(0) + 0.3, 0.25, 0.2));
-      ui.label("statue", "பெரிய சிலை", muralPt(520, 300), win(t, c.s(1) + 0.2, at(c, 1, 0.65), 0.25, 0.2));
-      const ra = win(t, tRing, c.e(2) + 0.5, 0.2, 0.3);
+      glide(keys, t, 38);
+      R.pose(t, { jarIn: 1, tip: 1, flow: 1, wet: [1.5, 4.2] });
+      const a = win(t, c.s(0) + 0.35, c.e(0) + 0.8, 0.25, 0.3);
+      if (a < 0.003) return;
       ui.draw.push((X, tt) => {
-        const p = screen(P), m = screen(MAN);
-        ring(X, { x: (p.x + m.x) / 2, y: (p.y + m.y) / 2 }, Math.max(110, Math.abs(p.y - m.y) * 0.75), ra, tt, 17);
-        nameTag(X, "ஜெஹுட்டிஹோடெப் ஓவியம்", 540, 1300, win(t, tName, c.e(2) + 0.5, 0.2, 0.2), { font: '64px "Head"' });
-        sparkles(X, 540, 1300, 300, win(t, tName, tName + 1.2, 0.1, 0.4), tt, 9, 8);
+        const p = screen(R.g.localToWorld(R.IMP.clone()));
+        ring(X, p, 105, a, tt);
+        arrow(X, Math.min(p.x + 290, 930), p.y + 250, Math.atan2(-1, -1.05), 190, a, "#ff2d20", 30);
       });
     },
   };
 }
 
-/** Thumbnail frame: the hook shot, the pourer and the sled close (the text block is centred on top). */
+// ───────────── 2–3. The Great Pyramid: 23 lakh stones, each 2+ tonnes → no lorry, no crane: how? ─────────────
+function pyramidScene(c) {
+  const M = mats();
+  const scene = new THREE.Scene();
+  desert(scene, { near: true, target: [0, 0.5, 22], box: 4, sunFrom: [-1, 0.7] });
+  const BZ = 22;
+  const block = rbox(2.0, 1.15, 1.1, M.stone, 0.15, 0.575, BZ, scene, { bevel: 0.05 });
+  block.rotation.y = 0.18;
+  blob(scene, 0.15, BZ, 2.6, 1.7, 0.45);
+  // A few more blocks waiting further off.
+  for (const [x, z, r] of [[-7.5, 8, 0.5], [9, -4, -0.3], [-3, -14, 0.9]]) {
+    rbox(2.0, 1.15, 1.1, M.stone, x, 0.575, z, scene, { bevel: 0.05, uvShift: [x, z] }).rotation.y = r;
+    blob(scene, x, z, 2.6, 1.7, 0.4);
+  }
+  const keys = [
+    { t: c.s(0) - 0.4, p: [0, 9, 50], l: [0, 17, -110] },
+    { t: at(c, 0, 0.55), p: [0.3, 7.5, 46], l: [0, 16, -110] },
+    { t: at(c, 0, 0.72), p: [0.9, 3.6, 37], l: [0.1, 5, -40] },
+    { t: at(c, 0, 0.88), p: [1.9, 1.4, 30.6], l: [0.75, 1.35, BZ] },
+    { t: c.e(1) + 0.4, p: [3.1, 1.25, 29.8], l: [0.8, 1.45, BZ] },
+  ];
+  return {
+    scene,
+    update(t) {
+      glide(keys, t, 40);
+      ui.label("pyr", "23 லட்சம் கல்லு", new V3(0, 22, -106), win(t, at(c, 0, 0.18), at(c, 0, 0.6), 0.25, 0.2));
+      ui.label("ton", "ஒரு கல் = 2 டன்+", new V3(0.15, 1.15, BZ), win(t, at(c, 0, 0.86), c.e(0) + 0.15, 0.25, 0.2), "hot");
+      ui.draw.push((X) => {
+        const a1 = win(t, at(c, 1, 0.08), c.e(1) + 0.3, 0.2, 0.2), a2 = win(t, at(c, 1, 0.3), c.e(1) + 0.3, 0.2, 0.2);
+        bigText(X, "லாரி", 290, 330, 92, { font: "Head", a: a1 });
+        cross(X, 290, 440, 110, a1);
+        bigText(X, "கிரேன்", 790, 330, 92, { font: "Head", a: a2 });
+        cross(X, 790, 440, 110, a2);
+        bigText(X, "?", 540, 640, 210, { fill: "#ffd23c", a: win(t, at(c, 1, 0.62), c.e(1) + 0.3, 0.25, 0.2) });
+      });
+    },
+  };
+}
+
+// ───────────── 5–9. Pull: block on, ropes → dry sand: sinks, heap → water poured → firm, it glides ─────────────
+function pull(c) {
+  const scene = new THREE.Scene();
+  const gr = desert(scene, { target: [2, 0.4, 0], box: 6 });
+  const R = rig(scene, { ropes: 2, groundMat: gr.material });
+  const tB0 = at(c, 0, 0.05), tB1 = at(c, 0, 0.2);
+  const tL0 = at(c, 0, 0.27), tL1 = at(c, 0, 0.42);
+  const tR0 = at(c, 0, 0.42), tR1 = at(c, 0, 0.58);
+  const tC0 = at(c, 0, 0.66), tC1 = c.e(0);
+  const tS0 = at(c, 1, 0.12), tS1 = at(c, 1, 0.6);
+  const tH0 = at(c, 2, 0.05), tH1 = at(c, 2, 0.5);
+  const tJ0 = at(c, 3, 0.04), tJ1 = at(c, 3, 0.22), tT0 = at(c, 3, 0.28), tT1 = at(c, 3, 0.48);
+  const tF = at(c, 3, 0.5);
+  const tFm0 = c.s(4), tFm1 = at(c, 4, 0.3);
+  const tG0 = at(c, 4, 0.36), tG1 = c.e(4) + 0.4;
+  const CREEP = 0.12, GO = 3.4;
+  const keys = [
+    { t: c.s(0) - 0.4, p: [6.2, 2.2, 7.6], l: [0.55, 0.7, 0] },
+    { t: c.e(0), p: [5.9, 2.0, 7.0], l: [0.75, 0.6, 0] },
+    { t: at(c, 1, 0.55), p: [4.6, 1.2, 4.6], l: [1.45, 0.3, 0.15] },
+    { t: at(c, 2, 0.45), p: [4.3, 0.95, 3.7], l: [1.75, 0.22, 0.1] },
+    { t: at(c, 3, 0.3), p: [5.6, 1.7, 5.8], l: [1.45, 0.45, 0] },
+    { t: tG0, p: [5.6, 1.8, 6.5], l: [1.25, 0.5, 0] },
+  ];
+  return {
+    scene,
+    update(t) {
+      glide(keys, t, 38);
+      const firm = k(t, tFm0, tFm1);
+      const go = GO * k(t, tG0, tG1);
+      const x = CREEP * k(t, tC0, tC1) + go;
+      if (t > tG0) {
+        // Line 9: the camera rides along with the gliding sledge (glide holds its last key until here).
+        camera.position.set(5.6 + go, 1.8, 6.5);
+        camera.lookAt(1.25 + go, 0.5, 0);
+        camera.updateProjectionMatrix();
+        camera.updateMatrixWorld(true);
+      }
+      const sink = k(t, tS0, tS1) * (1 - firm);
+      const heap = k(t, tH0, tH1) * (1 - firm);
+      const shake = t > tH0 && t < c.e(2) + 0.1 ? 1 : 0;
+      const flow = k(t, tF, tF + 0.25);
+      const w0 = 1.5 + CREEP;
+      const wEnd = flow > 0.01 ? Math.max(w0 + 0.12 + 1.5 * k(t, tF + 0.1, c.e(3)), t > tG0 ? x + 2.4 : 0) : w0;
+      R.pose(t, { x, sink, block: clamp01((t - tB0) / (tB1 - tB0)), lash: k(t, tL0, tL1), rope: k(t, tR0, tR1), jarIn: k(t, tJ0, tJ1), tip: clamp01((t - tT0) / (tT1 - tT0)), flow, wet: [w0, wEnd], heap, shake });
+      ui.label("sled", "மர சறுக்கு வண்டி", new V3(-0.6, 0.22, 0.62), win(t, c.s(0) - 0.1, at(c, 0, 0.3), 0.25, 0.2));
+      ui.label("rope", "கயிறு", new V3(x + 5.2, 0.55, 0.45), win(t, at(c, 0, 0.56), c.e(0) + 0.2, 0.25, 0.2));
+      ui.label("dry", "காஞ்ச மணல்", new V3(0.6, 0.02, 0.85), win(t, at(c, 1, 0.08), c.e(1) + 0.2, 0.25, 0.2));
+      ui.label("heap", "மணல் குவியல்", new V3(2.05, 0.18, RZ), win(t, at(c, 2, 0.15), at(c, 2, 0.6), 0.25, 0.2), "hot");
+      ui.label("water", "தண்ணி", new V3(R.IMP.x + x - 0.05, 0.3, 0.05), win(t, at(c, 3, 0.55), c.e(3) + 0.1, 0.25, 0.2), "cool");
+      ui.label("firm", "ஈர மணல் = கெட்டி", new V3(x + 2.9, 0.01, 0.6), win(t, c.s(4) + 0.05, at(c, 4, 0.5), 0.25, 0.2), "cool");
+      ui.draw.push((X) => {
+        cross(X, 540, 430, 150, win(t, at(c, 2, 0.62), c.e(2) + 0.25, 0.15, 0.2));
+        const da = win(t, at(c, 1, 0.12), c.e(1) + 0.2, 0.2, 0.2);
+        if (da > 0.003) {
+          const p = screen(new V3(1.62 + x, 0.75, RZ + 0.05));
+          arrow(X, p.x + 20, p.y - 190, Math.PI / 2, 150, da, "#ffffff", 30);
+        }
+        tick(X, 540, 430, 130, win(t, at(c, 4, 0.55), c.e(4) + 0.4, 0.15, 0.2));
+      });
+    },
+  };
+}
+
+// ───────────── 10. Why: water bridges between the sand grains (macro) ─────────────
+function grainGeo(seed) {
+  const g = new THREE.SphereGeometry(1, 22, 16);
+  const p = g.attributes.position;
+  const a = hash(seed, 1) * 6, b = hash(seed, 2) * 6, d = hash(seed, 3) * 6;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+    const f = 1 + 0.1 * Math.sin(3.1 * x + a) * Math.cos(2.7 * y + b) + 0.06 * Math.sin(5.3 * z + d) + 0.03 * Math.sin(8.1 * (x + y) + a);
+    p.setXYZ(i, x * f * 1.12, y * f * 0.9, z * f);
+  }
+  g.computeVertexNormals();
+  return g;
+}
+function grains(c) {
+  const M = mats();
+  const scene = new THREE.Scene();
+  realSky(scene, { hdri: GOLD, sunFrom: [-1, 0.7], target: [0, 0.3, 0], box: 1.3, background: 0.5, exposure: 1.25 });
+  ground(scene, "coast_sand_01", { tile: 0.35, color: 0xf0d4a8, fade: [3, 8] });
+  // The grain pile: 6 layers of 3 rows × 11, the top layer gappy.
+  const G = [];
+  for (let ly = 0; ly < 6; ly++)
+    for (let zz = 0; zz < 3; zz++)
+      for (let i = 0; i < 11; i++) {
+        const n = G.length;
+        if (ly === 5 && hash(n, 9) < 0.35) continue;
+        G.push({ x: (i - 5) * 0.125 + (ly % 2) * 0.0625 + (hash(n, 5) - 0.5) * 0.012, y: 0.06 + ly * 0.106, z: (zz - 1) * 0.125 + (ly % 2) * 0.03, r: 0.056 + hash(n, 3) * 0.009, v: Math.floor(hash(n, 4) * 3), n });
+      }
+  const COLS = [0xf6e2bc, 0xedd09e, 0xfff6e6, 0xe4c08e, 0xfaeed6, 0xdcb27e].map((h) => new THREE.Color(h));
+  const vars = [0, 1, 2].map((v) => {
+    const list = G.filter((g) => g.v === v);
+    const im = new THREE.InstancedMesh(grainGeo(v + 1), M.grain, list.length);
+    im.castShadow = im.receiveShadow = true;
+    list.forEach((g, i) => im.setColorAt(i, COLS[Math.floor(hash(g.n, 6) * COLS.length)]));
+    scene.add(im);
+    return { im, list };
+  });
+  // Water bridges at each touch.
+  const B = [];
+  for (let i = 0; i < G.length; i++)
+    for (let j = i + 1; j < G.length; j++) {
+      const a = G[i], b = G[j];
+      const d = Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+      if (d < 0.145) B.push({ m: new V3((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2), q: new THREE.Quaternion().setFromUnitVectors(YAX, new V3(b.x - a.x, b.y - a.y, b.z - a.z).normalize()), d, h: hash(B.length, 4) });
+    }
+  const lp = [];
+  for (let i = 0; i <= 10; i++) {
+    const y = i / 10 - 0.5;
+    lp.push(new V2(0.42 + 0.58 * (2 * y) ** 2, y));
+  }
+  const bridges = new THREE.InstancedMesh(new THREE.LatheGeometry(lp, 20), M.bridge, B.length);
+  bridges.renderOrder = 2;
+  scene.add(bridges);
+  const drops = dots(scene, 14, M.drop, 1, 14);
+  drops.castShadow = false;
+  // A runner (the sledge's wooden foot) slides over the top at the end.
+  const TOPY = 0.06 + 5 * 0.106 + 0.062;
+  const runner = rbox(1.0, 0.09, 0.42, M.wood, 0, TOPY + 0.05, 0.02, scene, { bevel: 0.015 });
+  // A front-row bridge near the middle (for the label).
+  let lab = B[0].m;
+  for (const b of B) if (b.m.z > 0.12 && Math.abs(b.m.x - 0.03) + Math.abs(b.m.y - 0.38) < Math.abs(lab.x - 0.03) + Math.abs(lab.y - 0.38) + (lab.z > 0.12 ? 0 : 9)) lab = b.m;
+  const tD0 = at(c, 0, 0.16), tD1 = at(c, 0, 0.36), tB0 = at(c, 0, 0.42), tB1 = at(c, 0, 0.7), tRun = at(c, 0, 0.76);
+  const keys = [
+    { t: c.s(0) - 0.4, p: [0.6, 0.78, 2.5], l: [0, 0.36, 0] },
+    { t: at(c, 0, 0.55), p: [0.3, 0.6, 1.85], l: [0.02, 0.38, 0] },
+    { t: c.e(0) + 0.5, p: [-0.35, 0.72, 2.1], l: [0, 0.42, 0] },
+  ];
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), sc = new V3(), ps = new V3();
+  return {
+    scene,
+    update(t) {
+      glide(keys, t, 34);
+      const lock = k(t, tB0, tB1);
+      for (const { im, list } of vars) {
+        list.forEach((g, i) => {
+          const j = (1 - lock) * 0.011;
+          e.set(g.n + (1 - lock) * 0.4 * Math.sin(t * 5 + g.n), g.n * 1.7, g.n * 0.3 + (1 - lock) * 0.4 * Math.cos(t * 4 + g.n));
+          q.setFromEuler(e);
+          ps.set(g.x + Math.sin(t * 9 + g.n) * j, g.y + Math.abs(Math.cos(t * 8 + g.n * 1.7)) * j, g.z);
+          im.setMatrixAt(i, m4.compose(ps, q, sc.setScalar(g.r)));
+        });
+        im.instanceMatrix.needsUpdate = true;
+      }
+      B.forEach((b, i) => {
+        const f = clamp01((lock - b.h * 0.5) * 2);
+        const s = f < 0.01 ? 0.0001 : 0.036 * f;
+        bridges.setMatrixAt(i, m4.compose(b.m, b.q, sc.set(s, f < 0.01 ? 0.0001 : b.d * 0.55, s)));
+      });
+      bridges.instanceMatrix.needsUpdate = true;
+      for (let i = 0; i < 14; i++) {
+        const st = tD0 + hash(i, 11) * (tD1 - tD0);
+        const u = clamp01((t - st) / 0.3);
+        if (u <= 0 || u >= 1) setDot(drops, i, 0, -99, 0, 0.0001);
+        else setDot(drops, i, -0.3 + hash(i, 12) * 0.6, 0.9 - u * 0.26, 0.05 + hash(i, 13) * 0.12, 0.011, 0.015, 0.011);
+      }
+      drops.instanceMatrix.needsUpdate = true;
+      const run = k(t, tRun, c.e(0) + 0.5);
+      runner.visible = run > 0.001;
+      runner.position.x = -1.5 + run * 1.5;
+      ui.label("loose", "காஞ்சது: உருளும்", new V3(-0.1, 0.5, 0.17), win(t, c.s(0), at(c, 0, 0.36), 0.25, 0.2), "hot");
+      ui.label("bridge", "தண்ணி பாலம்", lab, win(t, at(c, 0, 0.6), c.e(0) + 0.3, 0.25, 0.2), "cool");
+      ui.draw.push((X) => tick(X, 540, 400, 120, win(t, at(c, 0, 0.84), c.e(0) + 0.4, 0.15, 0.2)));
+    },
+  };
+}
+
+// ───────────── 12. The right amount of water halves the pulling force: a dial, 8 ropes → 4 ─────────────
+function force(c) {
+  const scene = new THREE.Scene();
+  desert(scene, { target: [2, 0.4, 0], box: 6.5 });
+  const R = rig(scene, { ropes: 8 });
+  const tN0 = at(c, 0, 0.28), tN1 = at(c, 0, 0.7);
+  const tG0 = at(c, 0, 0.45), tG1 = c.e(0) + 0.4;
+  const keys = [
+    { t: c.s(0) - 0.4, p: [2.9, 5.3, 8.4], l: [1.5, 0.1, 0.2] },
+    { t: c.e(0) + 0.4, p: [3.8, 5.2, 8.2], l: [2.4, 0.1, 0.2] },
+  ];
+  return {
+    scene,
+    update(t) {
+      glide(keys, t, 38);
+      const x = 1.3 * k(t, tG0, tG1);
+      R.pose(t, {
+        x, jarIn: 1, tip: 1, flow: 1, wet: [-2.4, x + 5.4],
+        slack: (p) => (p.j >= 2 ? k(t, tN0 + 0.07 * (p.j - 2) + (p.side > 0 ? 0.05 : 0), tN0 + 0.4 + 0.07 * (p.j - 2) + (p.side > 0 ? 0.05 : 0)) : 0),
+      });
+      const v = 100 - 50 * k(t, tN0, tN1);
+      const da = win(t, c.s(0) - 0.1, c.e(0) + 0.4, 0.25, 0.2);
+      ui.draw.push((X) => {
+        bigText(X, "இழுக்குற சக்தி", 540, 230, 60, { font: "Head", a: da });
+        dial(X, 540, 450, 160, v, `${Math.round(v)}%`, da);
+        tick(X, 860, 400, 100, win(t, at(c, 0, 0.74), c.e(0) + 0.4, 0.15, 0.2));
+      });
+      ui.label("wet", "சரியான ஈரம்", new V3(x + 3.2, 0.01, 0.75), win(t, c.s(0), at(c, 0, 0.5), 0.25, 0.2), "cool");
+      ui.label("half", "சக்தி பாதி!", new V3(x + 3.2, 0.01, 0.75), win(t, at(c, 0, 0.7), c.e(0) + 0.4, 0.2, 0.2), "good");
+    },
+  };
+}
+
+/** Thumbnail: the hook (block on the sledge, the jar pouring water on the sand in front). */
 export const THUMB = {
-  at: 3.13,
+  at: 1.6,
   y: 130,
+  shift: 0.25,
   lines: [
-    { text: "பிரமிடு <em>ரகசியம்</em>", kind: "ink", size: 104 },
-    { text: "மணல்ல ஏன் <em>தண்ணி?</em>", kind: "banner", size: 92 },
-    { text: "வாங்க <em>பாக்கலாம்</em>", kind: "banner", size: 72, y: 0, color: "#0b1d4a", stroke: "#030a1f", tilt: 0.025 },
+    { text: "பிரமிடு கட்டும்போது", kind: "ink", size: 96 },
+    { text: "ஏன் மணல்ல <em>தண்ணி?</em>", kind: "banner", size: 104 },
+    { text: "இழுக்க <em>பாதி சக்தி போதும்!</em>", kind: "banner", size: 70, y: 0, color: "#0b1d4a", stroke: "#030a1f", tilt: 0.025 },
   ],
 };
 
+export const GROUP = { sled: "pull", dry: "pull", water: "pull" };
+
 export const SCENES = {
   hook: (c, tl) => hero(c, tl, "start"),
-  pyramid,
-  sled: sledScene,
-  dry,
-  water,
-  grains,
-  lab,
-  painting,
   outro: (c, tl) => hero(c, tl, "end"),
+  pyramid: pyramidScene,
+  pull,
+  sled: pull,
+  dry: pull,
+  water: pull,
+  grains,
+  lab: force,
 };
