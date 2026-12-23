@@ -54,6 +54,9 @@ const WELCOME_HOSTS: Record<string, string> = {
   "d-models-bfb95": "models.codelove.in",
   "video-maker-e4002": "videomaker.codelove.in",
 };
+// login projects where an account owns a page (Firestore users/{uid}.profile): its title + username go into au/ as
+// pt / pg, so Emails can show and search "Pravi IVF…" and not only the Google name of the account
+const PAGE_PROJECTS = ["link-in-bio-e5fa5", "minisites-98ba5"];
 const WELCOME_WINDOW = 7 * 864e5; // accounts newer than this get a welcome if they have none yet
 const WELCOME_WAIT = 15 * 60e3; // leave fresh sign-ups to codeloveWelcome first
 const LB = "link-in-bio-e5fa5";
@@ -89,7 +92,21 @@ async function syncUsers(): Promise<{ result: Record<string, number | string>; l
     try {
       const records = await allUsers(id);
       lists.set(id, records);
+      const pages = new Map<string, { pg: string; pt: string }>();
+      if (PAGE_PROJECTS.includes(id)) {
+        try {
+          const snap = await getFirestore(projectApp(id)).collection("users").select("profile.username", "profile.displayName").get();
+          for (const d of snap.docs) {
+            const pg = String(d.get("profile.username") ?? "").trim().slice(0, 80);
+            const pt = String(d.get("profile.displayName") ?? "").trim().slice(0, 120);
+            if (pg || pt) pages.set(d.id, { pg, pt });
+          }
+        } catch (e) {
+          logger.warn("users sync pages", { id, msg: String((e as Error).message ?? e) });
+        }
+      }
       const users = records.map((u) => ({
+        ...(pages.get(u.uid) ?? {}),
         e: (u.email ?? "").toLowerCase(),
         n: u.displayName ?? "",
         ph: u.photoURL ?? "",
